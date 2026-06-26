@@ -1,0 +1,16 @@
+{
+  "name": "yourcrm",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kanban pipeline CRM on Cloudflare Workers + D1",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute yourcrm --remote --file=./schema.sql",
+    "db:init:local": "wrangler d1 execute yourcrm --local --file=./schema.sql",
+    "db:dump": "wrangler d1 execute yourcrm --remote --command=\"SELECT data FROM board WHERE id=1\""
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

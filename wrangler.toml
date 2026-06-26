@@ -1,0 +1,15 @@
+name = "yourcrm"
+main = "src/worker.js"
+compatibility_date = "2025-06-01"
+
+# Static board UI (public/index.html and friends)
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# D1 (SQLite) database. Fill database_id in after running:
+#   npx wrangler d1 create yourcrm
+[[d1_databases]]
+binding = "DB"
+database_name = "yourcrm"
+database_id = "c694ab30-7f29-48d3-b72b-03b4031ffa46"
