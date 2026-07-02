@@ -200,9 +200,55 @@
   .del{color:var(--lost);font-size:12.5px;font-weight:500;padding:8px 10px;border-radius:7px;margin-right:auto} .del:hover{background:#FCF3F2}
   .err{grid-column:1/-1;color:var(--lost);font-size:12px;margin-top:-4px;display:none}
 
+  /* ---------- to-do list ---------- */
+  #todoBtn{position:relative}
+  .todo-badge{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:10.5px;font-weight:700;font-family:"JetBrains Mono";line-height:1;margin-left:1px}
+  .todo-modal{max-width:560px;display:flex;flex-direction:column;max-height:calc(100dvh - 80px)}
+  .todo-filterbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--border);font-size:12px;color:var(--muted)}
+  .todo-filter-pill{display:inline-flex;align-items:center;gap:6px;background:var(--prio-wash);border:1px solid var(--accent);color:var(--accent-deep);border-radius:999px;padding:4px 6px 4px 11px;font-weight:600;font-size:12px}
+  .todo-filter-pill button{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;color:var(--accent-deep)}
+  .todo-filter-pill button:hover{background:rgba(0,0,0,.06)}
+  .todo-list{flex:1;overflow-y:auto;padding:8px 12px;min-height:120px}
+  .todo-empty{text-align:center;color:var(--faint);font-size:13px;padding:34px 16px;line-height:1.6}
+  .todo-row{display:flex;align-items:flex-start;gap:11px;padding:11px 8px;border-radius:9px;transition:.12s}
+  .todo-row:hover{background:var(--canvas)}
+  .todo-row:not(:last-child){border-bottom:1px solid var(--border)}
+  .todo-check{width:19px;height:19px;flex:none;margin-top:1px;accent-color:var(--won);cursor:pointer}
+  .todo-main{flex:1;min-width:0}
+  .todo-body{font-size:13.5px;line-height:1.45;color:var(--ink);word-break:break-word}
+  .todo-row.done .todo-body{text-decoration:line-through;color:var(--faint)}
+  .todo-row.done{opacity:.72}
+  .todo-meta{display:flex;align-items:center;gap:7px;margin-top:5px;font-size:11px;color:var(--faint);flex-wrap:wrap}
+  .todo-author{font-weight:600;color:var(--muted)}
+  .todo-meta .todo-when{font-family:"JetBrains Mono"}
+  .todo-del{flex:none;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--faint);opacity:0;transition:.12s}
+  .todo-row:hover .todo-del{opacity:1}
+  .todo-del:hover{color:var(--lost);background:var(--surface)}
+  .todo-del svg{width:14px;height:14px}
+  .todo-tag{display:inline-flex;align-items:center;background:var(--canvas);border:1px solid var(--border);color:var(--muted);border-radius:5px;padding:0 6px;font-weight:600;font-size:12px;line-height:1.7;cursor:pointer;transition:.12s}
+  .todo-tag:hover{color:var(--ink);border-color:var(--border-strong)}
+  .todo-tag.linked{color:var(--accent-deep);border-color:var(--accent);background:var(--prio-wash)}
+  .todo-jump{display:inline-grid;place-items:center;margin-left:3px;color:var(--accent-deep);width:15px;height:15px;border-radius:4px}
+  .todo-jump:hover{background:rgba(0,0,0,.06)} .todo-jump svg{width:12px;height:12px}
+  .todo-compose{border-top:1px solid var(--border);padding:12px 20px 16px;position:relative}
+  .todo-row-compose{display:flex;gap:8px;align-items:center}
+  .todo-compose .todo-author,.todo-compose .todo-text{border:1px solid var(--border);border-radius:8px;padding:9px 11px;color:var(--ink);background:var(--surface);outline:none;transition:.13s}
+  .todo-compose .todo-author{width:120px;flex:none;font-weight:500}
+  .todo-compose .todo-text{flex:1;min-width:0}
+  .todo-compose .todo-author:focus,.todo-compose .todo-text:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(232,115,12,.12)}
+  .todo-hint{font-size:11px;color:var(--faint);margin-top:8px;line-height:1.4}
+  .todo-tagprev{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:9px;font-size:11px;color:var(--faint)}
+  .todo-suggest{position:absolute;left:20px;bottom:calc(100% - 6px);min-width:190px;max-height:196px;overflow-y:auto;background:var(--surface);border:1px solid var(--border-strong);border-radius:10px;box-shadow:var(--shadow-lift);z-index:5;padding:5px}
+  .todo-suggest-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:7px;font-size:13px;color:var(--ink);cursor:pointer}
+  .todo-suggest-item:hover,.todo-suggest-item.active{background:var(--canvas)}
+  .todo-suggest-item .kind{margin-left:auto;font-size:10px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
+  @keyframes cardflash{0%{box-shadow:0 0 0 3px var(--accent),var(--shadow-lift)}100%{box-shadow:var(--shadow)}}
+  .card.flash{animation:cardflash 1.8s ease-out}
+
   ::-webkit-scrollbar{height:11px;width:11px}
   ::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:8px;border:3px solid var(--canvas)} ::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-thumb-hover)}
-  @media (max-width:560px){ .modal-body{grid-template-columns:1fr} .stat{min-width:96px;padding:10px 14px} }
+  @media (max-width:560px){ .modal-body{grid-template-columns:1fr} .stat{min-width:96px;padding:10px 14px}
+    .todo-row-compose{flex-wrap:wrap} .todo-compose .todo-author{width:100%} .todo-suggest{left:16px;right:16px} }
 </style>
 
 <script>
@@ -240,6 +286,9 @@
   </div>
 
   <button class="btn btn-ghost iconbtn" id="themeBtn" title="Toggle dark mode" aria-label="Toggle dark mode"></button>
+  <button class="btn btn-ghost" id="todoBtn" title="Shared team to-do list">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>To-Do<span class="todo-badge" id="todoBadge" style="display:none">0</span>
+  </button>
   <button class="btn btn-ghost" id="importBtn" title="Import from a JSON or CSV backup">Import</button>
   <button class="btn btn-ghost" id="exportBtn" title="Download a backup">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>Export
@@ -289,6 +338,28 @@
   </div>
 </div>
 
+<!-- To-Do modal -->
+<div class="overlay" id="todoOverlay">
+  <div class="modal todo-modal">
+    <div class="modal-head">
+      <h3>Team to-do</h3>
+      <button class="x" id="closeTodo" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="todo-filterbar" id="todoFilterBar" style="display:none"></div>
+    <div class="todo-list" id="todoList"></div>
+    <div class="todo-compose">
+      <div class="todo-suggest" id="todoSuggest" style="display:none"></div>
+      <div class="todo-tagprev" id="todoTagPrev" style="display:none"></div>
+      <div class="todo-row-compose">
+        <input id="todoAuthorInput" class="todo-author" type="text" placeholder="Your name" autocomplete="off"/>
+        <input id="todoText" class="todo-text" type="text" placeholder="Add a task…  use @ to tag a person, project or client" autocomplete="off"/>
+        <button class="btn btn-primary" id="todoAddBtn">Add</button>
+      </div>
+      <div class="todo-hint">Tip: type <b>@</b> then a name (up to the next space) to tag someone or a client. Tagged clients link to their card.</div>
+    </div>
+  </div>
+</div>
+
 <script>
 const STAGES=[
  {n:1,name:"Incoming Lead",group:"Intake",v:"--g-intake"},
@@ -310,11 +381,14 @@ const GVAR={"Intake":"--g-intake","Design & Quote":"--g-design","Internal Approv
 const FSA = ('showOpenFilePicker' in window);
 const SERVED = (location.protocol === 'http:' || location.protocol === 'https:');
 const LS_KEY = "pipeline_leads_cache_v1";
+const TODO_LS_KEY = "pipeline_todos_cache_v1";
 let MODE = null; // 'server' | 'fsa' | 'local'
 
-let state={leads:[],product:"all",priorityOnly:false,search:"",ready:false};
-let editingId=null, saveTimer=null;
+let state={leads:[],todos:[],todoFilter:null,product:"all",priorityOnly:false,search:"",ready:false};
+let editingId=null, saveTimer=null, todoSaveTimer=null;
 let fileHandle=null, connected=false;
+let todoAuthor = "";
+try{todoAuthor = localStorage.getItem("todo_author") || "";}catch(e){}
 
 const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -358,6 +432,37 @@ async function writeFile(){const w=await fileHandle.createWritable();await w.wri
 async function serverLoad(){const r=await fetch("/api/leads",{cache:"no-store"});if(r.status===401){const e=new Error("auth");e.code=401;throw e;}if(!r.ok)throw new Error("HTTP "+r.status);state.leads=await r.json();if(!Array.isArray(state.leads))state.leads=[];}
 async function serverSave(){const r=await fetch("/api/leads",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(state.leads,null,2)});if(r.status===401){stopPolling();showLogin("Your session expired — sign in again.");const e=new Error("auth");e.code=401;throw e;}if(!r.ok)throw new Error("HTTP "+r.status);}
 
+/* ---------- shared to-do list (its own D1 blob at /api/todos) ---------- */
+function todoCache(){try{localStorage.setItem(TODO_LS_KEY,JSON.stringify(state.todos));}catch(e){}}
+async function todosLoad(){
+  if(MODE==="server"){
+    try{const r=await fetch("/api/todos",{cache:"no-store"});if(r.status===401){const e=new Error("auth");e.code=401;throw e;}if(!r.ok)throw new Error("HTTP "+r.status);const d=await r.json();state.todos=Array.isArray(d)?d:[];todoCache();return;}
+    catch(e){if(e.code===401)throw e; /* server hiccup — fall back to cache below */}
+  }
+  try{const t=localStorage.getItem(TODO_LS_KEY);state.todos=t?JSON.parse(t):[];}catch(_){state.todos=[];}
+  if(!Array.isArray(state.todos))state.todos=[];
+}
+function todosSave(){
+  todoCache();
+  if(MODE==="server"){
+    clearTimeout(todoSaveTimer);
+    todoSaveTimer=setTimeout(async()=>{try{const r=await fetch("/api/todos",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(state.todos,null,2)});if(r.status===401){stopPolling();showLogin("Your session expired — sign in again.");return;}}catch(e){console.error(e);}finally{todoSaveTimer=null;}},250);
+  }
+}
+async function pollTodos(){
+  if(MODE!=="server"||!connected)return;
+  if(todoSaveTimer)return;                                  // our own save is queued
+  const composing=$("#todoOverlay")&&$("#todoOverlay").classList.contains("show")&&
+    ((document.activeElement&&(document.activeElement.id==="todoText"||document.activeElement.id==="todoAuthorInput"))||($("#todoText")&&$("#todoText").value.trim()));
+  if(composing)return;                                      // don't yank the list mid-compose
+  try{
+    const r=await fetch("/api/todos",{cache:"no-store"});
+    if(!r.ok)return;
+    const d=await r.json();
+    if(Array.isArray(d)&&JSON.stringify(d)!==JSON.stringify(state.todos)){state.todos=d;todoCache();updateTodoBadge();if($("#todoOverlay")&&$("#todoOverlay").classList.contains("show"))renderTodos();}
+  }catch(e){}
+}
+
 /* ---------- auth (cloud) ---------- */
 function showLogin(err){
   connected=false;stopPolling();
@@ -384,15 +489,16 @@ async function doLogin(e){
     MODE="server";connected=true;
     $("#filebar").style.display="flex";$("#logoutBtn").style.display="inline-block";
     await serverLoad();setSave("saved");
+    try{await todosLoad();}catch(_){}
     $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
-    render();startPolling();
+    render();updateTodoBadge();startPolling();
   }catch(err){gateErr("Couldn't sign in: "+err.message);}
 }
 async function logout(){try{await fetch("/api/logout",{method:"POST"});}catch(e){}showLogin();}
 
 /* ---------- live refresh across devices ---------- */
 let pollTimer=null;
-function startPolling(){stopPolling();if(MODE!=="server")return;pollTimer=setInterval(pollRefresh,8000);}
+function startPolling(){stopPolling();if(MODE!=="server")return;pollTimer=setInterval(()=>{pollRefresh();pollTodos();},8000);}
 function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}}
 /* keep SLA colours/sizes advancing even with no other activity */
 setInterval(()=>{if(connected&&!$("#overlay").classList.contains("show"))renderBoard();},60000);
@@ -485,8 +591,9 @@ function afterConnect(){
   $("#filebar").style.display="flex";
   $("#fileName").textContent=fileHandle.name;
   setSave("saved");
+  todosLoad().catch(()=>{});   // fsa mode: todos live in localStorage cache only
   $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
-  render();
+  render();updateTodoBadge();
 }
 async function reloadFromFile(){
   if(!connected||!fileHandle)return;
@@ -541,7 +648,7 @@ function cardHTML(l){
   const driveBtn=l.drive?`<a class="c-drive" href="${esc(l.drive)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></svg>Quote / design folder</a>`:"";
   const flag=l.priority?`<span class="c-flag" title="Priority"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></span>`:"";
   const owner=l.responsible?`<div class="c-line c-owner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>${esc(l.responsible)}</div>`:"";
-  return `<div class="card ${outc}${l.priority?" prio":""}" style="--g:var(${st.v})"><div class="c-top"><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}<span class="c-value">${fmtINR(l.value)}</span></div>${dateBadgeHTML(l)}<span class="c-prod ${prodCls}">${esc(l.product)}</span>${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${driveBtn}<div class="meter">${meter}</div>${foot}</div>`;
+  return `<div class="card ${outc}${l.priority?" prio":""}" id="card-${l.id}" style="--g:var(${st.v})"><div class="c-top"><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}<span class="c-value">${fmtINR(l.value)}</span></div>${dateBadgeHTML(l)}<span class="c-prod ${prodCls}">${esc(l.product)}</span>${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${driveBtn}<div class="meter">${meter}</div>${foot}</div>`;
 }
 function emptyState(){
   return `<div class="center"><div class="box"><div class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="6" rx="1"/></svg></div><h2>Your board is empty</h2><p>Add a lead the moment it lands — email, WhatsApp, a call — and walk it across the 12 stages with one tap.</p><div class="acts"><button class="btn btn-primary" id="emptyAdd"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add your first lead</button><button class="btn btn-ghost" id="emptySample">Load sample leads</button></div></div></div>`;
@@ -622,6 +729,138 @@ function sampleLeads(){
   save();render();
 }
 
+/* ---------- to-do list (shared team tasks with @tags) ---------- */
+const TAG_RE=/@(\S+)/g;
+const ARROW_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>';
+let todoSuggestItems=[], todoSuggestIdx=-1;
+
+function normTag(t){return (t||"").replace(/[.,;:!?)\]]+$/,"");}
+function parseTags(text){const out=[];let m;TAG_RE.lastIndex=0;while(m=TAG_RE.exec(text||"")){const t=normTag(m[1]);if(t&&!out.some(x=>x.toLowerCase()===t.toLowerCase()))out.push(t);}return out;}
+function matchLead(tag){
+  const q=(tag||"").toLowerCase().replace(/\s+/g,"");if(q.length<2)return null;
+  return state.leads.find(l=>[l.company,l.responsible,l.contact].some(f=>{
+    if(!f)return false;const fl=String(f).toLowerCase();
+    return fl.replace(/\s+/g,"").startsWith(q)||fl.split(/\s+/).some(w=>w.startsWith(q));
+  }))||null;
+}
+function tagChipHTML(tag){
+  const lead=matchLead(tag);
+  const jump=lead?`<span class="todo-jump" data-jump="${esc(lead.id)}" title="Open ${esc(lead.company)} on the board">${ARROW_SVG}</span>`:"";
+  const title=lead?("Linked to "+esc(lead.company)+" — click to filter"):("Filter by @"+esc(tag));
+  return `<span class="todo-tag${lead?" linked":""}" data-tag="${esc(tag)}" title="${title}">@${esc(tag)}</span>${jump}`;
+}
+function todoTextHTML(text){
+  let out="",last=0,m;TAG_RE.lastIndex=0;
+  while(m=TAG_RE.exec(text)){out+=esc(text.slice(last,m.index));const raw=m[1],tag=normTag(raw);out+=tagChipHTML(tag)+esc(raw.slice(tag.length));last=m.index+m[0].length;}
+  out+=esc(text.slice(last));return out;
+}
+function updateTodoBadge(){const b=$("#todoBadge");if(!b)return;const n=state.todos.filter(t=>!t.done).length;if(n>0){b.textContent=n;b.style.display="inline-grid";}else b.style.display="none";}
+function setTodoFilter(tag){state.todoFilter=tag;renderTodos();}
+function renderTodos(){
+  const list=$("#todoList");if(!list)return;
+  const fb=$("#todoFilterBar");
+  if(state.todoFilter){fb.style.display="flex";fb.innerHTML=`<span>Filtered by</span><span class="todo-filter-pill">@${esc(state.todoFilter)}<button id="todoClearFilter" title="Clear filter"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>`;}
+  else{fb.style.display="none";fb.innerHTML="";}
+  let items=state.todos.slice();
+  if(state.todoFilter){const f=state.todoFilter.toLowerCase();items=items.filter(t=>parseTags(t.text).some(x=>x.toLowerCase()===f));}
+  items.sort((a,b)=>{
+    if(!!a.done!==!!b.done)return a.done?1:-1;
+    if(a.done)return new Date(b.doneAt||b.updatedAt||0)-new Date(a.doneAt||a.updatedAt||0);
+    return new Date(b.createdAt||0)-new Date(a.createdAt||0);
+  });
+  if(!items.length){list.innerHTML=`<div class="todo-empty">${state.todoFilter?`No to-dos tagged <b>@${esc(state.todoFilter)}</b>.`:"No to-dos yet.<br>Add the first task below — tag a person or client with <b>@</b>."}</div>`;return;}
+  list.innerHTML=items.map(t=>{
+    const who=t.author?`<span class="todo-author">${esc(t.author)}</span>`:`<span class="todo-author" style="font-style:italic">someone</span>`;
+    const when=t.createdAt?`<span class="todo-when">${ago(t.createdAt)}</span>`:"";
+    const doneInfo=t.done&&t.doneBy?`<span>✓ ${esc(t.doneBy)}</span>`:"";
+    return `<div class="todo-row${t.done?" done":""}" data-id="${esc(t.id)}"><input class="todo-check" type="checkbox" data-todo="check" data-id="${esc(t.id)}" ${t.done?"checked":""}/><div class="todo-main"><div class="todo-body">${todoTextHTML(t.text||"")}</div><div class="todo-meta">${who}${when?"<span>·</span>"+when:""}${doneInfo?"<span>·</span>"+doneInfo:""}</div></div><button class="todo-del" data-todo="del" data-id="${esc(t.id)}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button></div>`;
+  }).join("");
+}
+function renderTagPreview(){
+  const prev=$("#todoTagPrev");if(!prev)return;
+  const tags=parseTags($("#todoText").value);
+  if(!tags.length){prev.style.display="none";prev.innerHTML="";return;}
+  prev.style.display="flex";
+  prev.innerHTML=`<span>Tags:</span>`+tags.map(t=>{const lead=matchLead(t);return `<span class="todo-tag${lead?" linked":""}">@${esc(t)}</span>`;}).join("");
+}
+function openTodos(){
+  if(!connected)return;
+  $("#todoAuthorInput").value=todoAuthor;
+  $("#todoText").value="";hideSuggest();renderTagPreview();renderTodos();
+  $("#todoOverlay").classList.add("show");
+  setTimeout(()=>{const el=todoAuthor?$("#todoText"):$("#todoAuthorInput");if(el)el.focus();},30);
+  if(MODE==="server")todosLoad().then(()=>{renderTodos();updateTodoBadge();}).catch(()=>{});
+}
+function closeTodos(){$("#todoOverlay").classList.remove("show");hideSuggest();}
+function addTodo(){
+  const text=$("#todoText").value.trim(),author=$("#todoAuthorInput").value.trim();
+  if(!text){$("#todoText").focus();return;}
+  todoAuthor=author;try{localStorage.setItem("todo_author",author);}catch(e){}
+  const now=new Date().toISOString();
+  state.todos.push({id:uid(),text,author,done:false,createdAt:now,updatedAt:now,doneAt:null,doneBy:null});
+  todosSave();
+  $("#todoText").value="";hideSuggest();renderTagPreview();renderTodos();updateTodoBadge();$("#todoText").focus();
+}
+function toggleTodo(id){
+  const t=state.todos.find(x=>x.id===id);if(!t)return;
+  t.done=!t.done;t.updatedAt=new Date().toISOString();
+  if(t.done){t.doneAt=t.updatedAt;t.doneBy=($("#todoAuthorInput").value.trim())||todoAuthor||"";}
+  else{t.doneAt=null;t.doneBy=null;}
+  todosSave();renderTodos();updateTodoBadge();
+}
+function deleteTodo(id){
+  if(!state.todos.some(x=>x.id===id))return;
+  if(!confirm("Delete this to-do?"))return;
+  state.todos=state.todos.filter(x=>x.id!==id);
+  todosSave();renderTodos();updateTodoBadge();
+}
+function jumpToLead(id){
+  closeTodos();
+  const show=()=>{const el=document.getElementById("card-"+id);if(!el)return false;el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash");return true;};
+  if(show())return;
+  // the card may be hidden by an active filter — clear filters and retry
+  state.product="all";state.priorityOnly=false;state.search="";
+  const sb=$("#search");if(sb)sb.value="";const pf=$("#prioFilter");if(pf)pf.dataset.on="false";
+  [...$("#filters").children].forEach(ch=>ch.dataset.on=(ch.dataset.prod==="all"));
+  render();setTimeout(show,50);
+}
+/* @-tag autocomplete */
+function currentTagFragment(){
+  const inp=$("#todoText");if(!inp)return null;
+  const pos=inp.selectionStart,before=inp.value.slice(0,pos);
+  const m=before.match(/(?:^|\s)@(\S*)$/);
+  return m?{frag:m[1],start:pos-m[1].length}:null;
+}
+function tagSuggestions(frag){
+  const q=(frag||"").toLowerCase(),seen=new Set(),out=[];
+  const add=(name,kind)=>{if(!name)return;const key=name.toLowerCase();if(seen.has(key))return;seen.add(key);out.push({name,kind});};
+  state.leads.forEach(l=>add(l.company,"client"));
+  const people=new Set(SEED_OWNERS);state.leads.forEach(l=>{if(l.responsible)people.add(l.responsible);if(l.contact)people.add(l.contact);});
+  people.forEach(p=>add(p,"person"));
+  state.todos.forEach(t=>parseTags(t.text).forEach(tg=>add(tg,"tag")));
+  return out.filter(o=>!q||o.name.toLowerCase().replace(/\s+/g,"").includes(q)||o.name.toLowerCase().includes(q)).slice(0,8);
+}
+function paintSuggestActive(){const s=$("#todoSuggest");if(s)[...s.children].forEach((c,i)=>c.classList.toggle("active",i===todoSuggestIdx));}
+function hideSuggest(){const s=$("#todoSuggest");if(s){s.style.display="none";s.innerHTML="";}todoSuggestItems=[];todoSuggestIdx=-1;}
+function refreshSuggest(){
+  const cur=currentTagFragment();if(!cur){hideSuggest();return;}
+  const items=tagSuggestions(cur.frag);
+  if(!items.length){hideSuggest();return;}
+  todoSuggestItems=items;todoSuggestIdx=0;
+  $("#todoSuggest").innerHTML=items.map((o,i)=>`<div class="todo-suggest-item${i===0?" active":""}" data-sg="${i}">@${esc(o.name)}<span class="kind">${o.kind}</span></div>`).join("");
+  $("#todoSuggest").style.display="block";
+}
+function selectSuggest(i){
+  const o=todoSuggestItems[i];if(!o)return;
+  const inp=$("#todoText"),cur=currentTagFragment();if(!cur){hideSuggest();return;}
+  const token=o.name.replace(/\s+/g,"");                 // keep it a single @token
+  const before=inp.value.slice(0,cur.start),after=inp.value.slice(inp.selectionStart);
+  inp.value=before+token+(after.startsWith(" ")?"":" ")+after;
+  const caret=(before+token+" ").length;
+  inp.focus();inp.setSelectionRange(caret,caret);
+  hideSuggest();renderTagPreview();
+}
+
 /* ---------- events ---------- */
 $("#filters").addEventListener("click",e=>{const c=e.target.closest(".chip");if(!c)return;state.product=c.dataset.prod;[...$("#filters").children].forEach(ch=>ch.dataset.on=ch===c);render();});
 $("#prioFilter").addEventListener("click",()=>{state.priorityOnly=!state.priorityOnly;$("#prioFilter").dataset.on=state.priorityOnly;render();});
@@ -638,7 +877,33 @@ $("#cancelBtn").addEventListener("click",closeModal);
 $("#saveBtn").addEventListener("click",saveLead);
 $("#deleteBtn").addEventListener("click",deleteLead);
 $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeModal();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#overlay").classList.contains("show"))closeModal();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#overlay").classList.contains("show"))closeModal();else if($("#todoOverlay").classList.contains("show"))closeTodos();}});
+
+/* to-do events */
+$("#todoBtn").addEventListener("click",openTodos);
+$("#closeTodo").addEventListener("click",closeTodos);
+$("#todoOverlay").addEventListener("click",e=>{if(e.target.id==="todoOverlay")closeTodos();});
+$("#todoAddBtn").addEventListener("click",addTodo);
+$("#todoText").addEventListener("input",()=>{renderTagPreview();refreshSuggest();});
+$("#todoText").addEventListener("keydown",e=>{
+  const sVisible=$("#todoSuggest").style.display==="block"&&todoSuggestItems.length;
+  if(sVisible){
+    if(e.key==="ArrowDown"){e.preventDefault();todoSuggestIdx=(todoSuggestIdx+1)%todoSuggestItems.length;paintSuggestActive();return;}
+    if(e.key==="ArrowUp"){e.preventDefault();todoSuggestIdx=(todoSuggestIdx-1+todoSuggestItems.length)%todoSuggestItems.length;paintSuggestActive();return;}
+    if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();selectSuggest(todoSuggestIdx<0?0:todoSuggestIdx);return;}
+    if(e.key==="Escape"){e.preventDefault();hideSuggest();return;}
+  }
+  if(e.key==="Enter"){e.preventDefault();addTodo();}
+});
+$("#todoText").addEventListener("blur",()=>setTimeout(hideSuggest,140));
+$("#todoSuggest").addEventListener("mousedown",e=>{const it=e.target.closest("[data-sg]");if(!it)return;e.preventDefault();selectSuggest(Number(it.dataset.sg));});
+$("#todoList").addEventListener("click",e=>{
+  const jump=e.target.closest("[data-jump]");if(jump){jumpToLead(jump.dataset.jump);return;}
+  const tag=e.target.closest(".todo-tag");if(tag){setTodoFilter(tag.dataset.tag);return;}
+  const del=e.target.closest('[data-todo="del"]');if(del){deleteTodo(del.dataset.id);return;}
+});
+$("#todoList").addEventListener("change",e=>{const c=e.target.closest('[data-todo="check"]');if(c)toggleTodo(c.dataset.id);});
+$("#todoFilterBar").addEventListener("click",e=>{if(e.target.closest("#todoClearFilter"))setTodoFilter(null);});
 
 /* ---------- theme ---------- */
 const MOON_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
@@ -666,8 +931,9 @@ $("#boardWrap").addEventListener("click",e=>{const t=e.target.closest("[data-act
       try{const t=localStorage.getItem(LS_KEY);state.leads=t?JSON.parse(t):[];}catch(_){state.leads=[];}
       setSave("error");
     }
+    try{await todosLoad();}catch(_){}
     $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
-    render();startPolling();
+    render();updateTodoBadge();startPolling();
     return;
   }
   // 2) Opened as a file in Chrome/Edge — offer direct-to-file
@@ -689,7 +955,8 @@ $("#boardWrap").addEventListener("click",e=>{const t=e.target.closest("[data-act
   MODE="local";connected=true;
   $("#banner").style.display="flex";
   try{const t=localStorage.getItem(LS_KEY);state.leads=t?JSON.parse(t):[];}catch(e){state.leads=[];}
+  try{await todosLoad();}catch(_){}
   $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
-  render();
+  render();updateTodoBadge();
 })();
 </script>

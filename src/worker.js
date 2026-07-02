@@ -37,6 +37,12 @@ async function handleApi(request, env, path) {
     if (request.method === "PUT" || request.method === "POST") return putLeads(request, env);
     return json({ error: "method not allowed" }, 405);
   }
+  if (path === "/api/todos") {
+    if (!(await authed(request, env))) return json({ error: "unauthorized" }, 401);
+    if (request.method === "GET") return getTodos(env);
+    if (request.method === "PUT" || request.method === "POST") return putTodos(request, env);
+    return json({ error: "method not allowed" }, 405);
+  }
   return json({ error: "not found" }, 404);
 }
 
@@ -61,6 +67,34 @@ async function putLeads(request, env) {
   const data = JSON.stringify(parsed);
   await env.DB.prepare(
     "INSERT INTO board (id, data, updated_at) VALUES (1, ?1, ?2) " +
+      "ON CONFLICT(id) DO UPDATE SET data = ?1, updated_at = ?2"
+  )
+    .bind(data, new Date().toISOString())
+    .run();
+  return json({ ok: true, count: parsed.length });
+}
+
+/* ---------- todos (shared team to-do list; same single-row blob shape as leads) ---------- */
+async function getTodos(env) {
+  const row = await env.DB.prepare("SELECT data FROM todos WHERE id = 1").first();
+  const data = row && row.data ? row.data : "[]";
+  return new Response(data, {
+    status: 200,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
+async function putTodos(request, env) {
+  let parsed;
+  try {
+    parsed = await request.json();
+  } catch (e) {
+    return json({ error: "invalid JSON" }, 400);
+  }
+  if (!Array.isArray(parsed)) return json({ error: "expected a list of todos" }, 400);
+  const data = JSON.stringify(parsed);
+  await env.DB.prepare(
+    "INSERT INTO todos (id, data, updated_at) VALUES (1, ?1, ?2) " +
       "ON CONFLICT(id) DO UPDATE SET data = ?1, updated_at = ?2"
   )
     .bind(data, new Date().toISOString())
