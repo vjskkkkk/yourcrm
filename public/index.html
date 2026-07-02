@@ -16,6 +16,7 @@
     --canvas:#EEF1F4; --surface:#FFFFFF; --ink:#16202B; --muted:#5E6A78; --faint:#8A95A1;
     --border:#DCE1E7; --border-strong:#C7CEd6; --accent:#E8730C; --accent-deep:#C25C04;
     --won:#15803D; --lost:#C0392B;
+    --date-green:#15803D; --date-amber:#B45309; --date-yellow:#B7791F; --date-orange:#C2410C; --date-red:#C0392B;
     --shadow:0 1px 2px rgba(22,32,43,.06), 0 4px 14px rgba(22,32,43,.05);
     --shadow-lift:0 6px 22px rgba(22,32,43,.14);
     --g-intake:#64748B; --g-design:#0D9488; --g-approval:#4F46E5; --g-client:#9333EA; --g-closed:#475569;
@@ -32,6 +33,7 @@
     --canvas:#0F151B; --surface:#19212B; --ink:#E7ECF1; --muted:#9AA7B4; --faint:#6E7C8A;
     --border:#2A343F; --border-strong:#3A4654; --accent:#F2840F; --accent-deep:#F5A623;
     --won:#3DD68C; --lost:#F87171;
+    --date-green:#3DD68C; --date-amber:#F2B84E; --date-yellow:#FACC15; --date-orange:#FB923C; --date-red:#F87171;
     --shadow:0 1px 2px rgba(0,0,0,.4), 0 4px 14px rgba(0,0,0,.35);
     --shadow-lift:0 8px 26px rgba(0,0,0,.55);
     --g-intake:#8593A3; --g-design:#2DD4BF; --g-approval:#8B92F8; --g-client:#C084FC; --g-closed:#94A3B8;
@@ -130,6 +132,14 @@
   .c-value{font-family:"JetBrains Mono";font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap}
   .c-prod{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.02em;padding:2px 7px;border-radius:5px;margin-top:6px}
   .c-prod.sports{background:var(--prod-sports-bg);color:var(--prod-sports-fg)} .c-prod.terralux{background:var(--prod-terralux-bg);color:var(--prod-terralux-fg)}
+  .c-date{display:flex;width:fit-content;align-items:center;gap:4px;font-family:"JetBrains Mono";font-weight:600;margin-top:7px;letter-spacing:.01em;line-height:1;transition:font-size .3s,color .3s}
+  .c-date svg{width:1em;height:1em;flex:none;opacity:.85}
+  .date-green{color:var(--date-green);font-size:10.5px}
+  .date-amber{color:var(--date-amber);font-size:11.5px}
+  .date-yellow{color:var(--date-yellow);font-size:12.5px;font-weight:700}
+  .date-orange{color:var(--date-orange);font-size:13.5px;font-weight:700}
+  .date-red{color:var(--date-red);font-size:15px;font-weight:700}
+  .date-neutral{color:var(--faint);font-size:10.5px;font-weight:500;opacity:.9}
   .c-line{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11.5px;color:var(--muted)}
   .c-line svg{width:12px;height:12px;color:var(--faint);flex:none}
   .c-line .src{margin-left:auto;font-size:10px;color:var(--faint);background:var(--canvas);padding:2px 6px;border-radius:4px;font-weight:500}
@@ -313,6 +323,27 @@ function fmtINR(v){v=Number(v);if(!v||isNaN(v))return"—";if(v>=1e7)return"₹"
 function ago(iso){if(!iso)return"";const d=(Date.now()-new Date(iso))/1000;if(d<60)return"now";if(d<3600)return Math.floor(d/60)+"m";if(d<86400)return Math.floor(d/3600)+"h";if(d<86400*30)return Math.floor(d/86400)+"d";return Math.floor(d/86400/30)+"mo";}
 const isOpen=l=>l.stage<12||(l.stage===12&&!l.outcome);
 
+/* ---------- creation-date SLA (tracks age from createdAt until first hitting Stage 9) ---------- */
+function stampQuoted(l){if(l&&l.stage>=9&&!l.quotedAt)l.quotedAt=new Date().toISOString();}
+const COMPLEXITY_THRESHOLD={"Sports Infra":2500000,"Terralux":2500000}; // value > this = Complex
+const isComplex=l=>(Number(l.value)||0)>(COMPLEXITY_THRESHOLD[l.product]??Infinity);
+const SLA_DAYS={simple:{amber:2,yellow:3,orange:4,red:5},complex:{amber:3,yellow:5,orange:6,red:8}};
+function slaLevel(l){
+  const end=l.quotedAt?new Date(l.quotedAt).getTime():Date.now();
+  const days=(end-new Date(l.createdAt).getTime())/86400000;
+  const t=isComplex(l)?SLA_DAYS.complex:SLA_DAYS.simple;
+  if(days>=t.red)return"red";if(days>=t.orange)return"orange";if(days>=t.yellow)return"yellow";if(days>=t.amber)return"amber";return"green";
+}
+const CAL_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg>';
+function dateBadgeHTML(l){
+  const label=new Date(l.createdAt).toLocaleDateString("en-IN",{day:"2-digit",month:"short"});
+  // stage>=9 always reads neutral — either frozen at a real quotedAt, or (for leads that reached this
+  // stage before quotedAt tracking existed) simply untracked. Never guess a duration for the latter.
+  const frozen=l.stage>=9;
+  const level=frozen?"neutral":slaLevel(l);
+  return `<span class="c-date date-${level}" title="Opened ${esc(label)}${frozen?" · quote stage reached":""}">${CAL_SVG}${esc(label)}</span>`;
+}
+
 /* ---------- IndexedDB (remember the chosen file) ---------- */
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open("pipeline_fs",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function idbSet(k,val){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction("kv","readwrite");t.objectStore("kv").put(val,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
@@ -363,6 +394,8 @@ async function logout(){try{await fetch("/api/logout",{method:"POST"});}catch(e)
 let pollTimer=null;
 function startPolling(){stopPolling();if(MODE!=="server")return;pollTimer=setInterval(pollRefresh,8000);}
 function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}}
+/* keep SLA colours/sizes advancing even with no other activity */
+setInterval(()=>{if(connected&&!$("#overlay").classList.contains("show"))renderBoard();},60000);
 async function pollRefresh(){
   if(MODE!=="server"||!connected)return;
   if($("#overlay").classList.contains("show"))return;   // don't yank data mid-edit
@@ -468,8 +501,16 @@ function renderStats(){
   const ls=visibleLeads(),open=ls.filter(isOpen),won=ls.filter(l=>l.outcome==="won"),lost=ls.filter(l=>l.outcome==="lost");
   const pipe=open.reduce((s,l)=>s+(Number(l.value)||0),0),wonVal=won.reduce((s,l)=>s+(Number(l.value)||0),0);
   const wr=(won.length+lost.length)?Math.round(won.length/(won.length+lost.length)*100):0;
-  const cells=[["Open deals",open.length],["Pipeline value",fmtINR(pipe)],["Won",won.length],["Won value",fmtINR(wonVal)],["Lost",lost.length],["Win rate",wr+"<small>%</small>"]];
-  $("#stats").innerHTML=cells.map(([k,v])=>{const cls=(k==="Won"||k==="Won value")?"won":(k==="Lost"?"lost":"");return `<div class="stat ${cls}"><div class="k">${k}</div><div class="v">${v}</div></div>`;}).join("");
+  const cells=[["Open deals",open.length],["Pipeline value",fmtINR(pipe)],["Won",won.length],["Won value",fmtINR(wonVal)],["Lost",lost.length],["Win rate",wr+"<small>%</small>"],["Reds this month",monthlyReds(ls)]];
+  $("#stats").innerHTML=cells.map(([k,v])=>{const cls=(k==="Won"||k==="Won value")?"won":(k==="Lost"||k==="Reds this month")?"lost":"";return `<div class="stat ${cls}"><div class="k">${k}</div><div class="v">${v}</div></div>`;}).join("");
+}
+function monthlyReds(leads){
+  const now=new Date();
+  return leads.filter(l=>{
+    if(l.stage>=9&&!l.quotedAt)return false; // reached quote stage before tracking existed — no reliable data, don't guess
+    const c=new Date(l.createdAt);if(c.getFullYear()!==now.getFullYear()||c.getMonth()!==now.getMonth())return false;
+    return slaLevel(l)==="red";
+  }).length;
 }
 function renderBoard(){
   const wrap=$("#boardWrap");
@@ -500,7 +541,7 @@ function cardHTML(l){
   const driveBtn=l.drive?`<a class="c-drive" href="${esc(l.drive)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></svg>Quote / design folder</a>`:"";
   const flag=l.priority?`<span class="c-flag" title="Priority"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></span>`:"";
   const owner=l.responsible?`<div class="c-line c-owner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>${esc(l.responsible)}</div>`:"";
-  return `<div class="card ${outc}${l.priority?" prio":""}" style="--g:var(${st.v})"><div class="c-top"><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}<span class="c-value">${fmtINR(l.value)}</span></div><span class="c-prod ${prodCls}">${esc(l.product)}</span>${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${driveBtn}<div class="meter">${meter}</div>${foot}</div>`;
+  return `<div class="card ${outc}${l.priority?" prio":""}" style="--g:var(${st.v})"><div class="c-top"><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}<span class="c-value">${fmtINR(l.value)}</span></div>${dateBadgeHTML(l)}<span class="c-prod ${prodCls}">${esc(l.product)}</span>${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${driveBtn}<div class="meter">${meter}</div>${foot}</div>`;
 }
 function emptyState(){
   return `<div class="center"><div class="box"><div class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="6" rx="1"/></svg></div><h2>Your board is empty</h2><p>Add a lead the moment it lands — email, WhatsApp, a call — and walk it across the 12 stages with one tap.</p><div class="acts"><button class="btn btn-primary" id="emptyAdd"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add your first lead</button><button class="btn btn-ghost" id="emptySample">Load sample leads</button></div></div></div>`;
@@ -508,9 +549,9 @@ function emptyState(){
 
 /* ---------- actions ---------- */
 function touch(l){l.updatedAt=new Date().toISOString();}
-function moveLead(id,dir){const l=state.leads.find(x=>x.id===id);if(!l)return;l.stage=Math.max(1,Math.min(12,l.stage+dir));if(l.stage<12)l.outcome="";touch(l);save();render();}
-function setOutcome(id,o){const l=state.leads.find(x=>x.id===id);if(!l)return;l.stage=12;l.outcome=o;touch(l);save();render();}
-function reopen(id){const l=state.leads.find(x=>x.id===id);if(!l)return;l.outcome="";l.stage=10;touch(l);save();render();}
+function moveLead(id,dir){const l=state.leads.find(x=>x.id===id);if(!l)return;l.stage=Math.max(1,Math.min(12,l.stage+dir));if(l.stage<12)l.outcome="";stampQuoted(l);touch(l);save();render();}
+function setOutcome(id,o){const l=state.leads.find(x=>x.id===id);if(!l)return;l.stage=12;l.outcome=o;stampQuoted(l);touch(l);save();render();}
+function reopen(id){const l=state.leads.find(x=>x.id===id);if(!l)return;l.outcome="";l.stage=10;stampQuoted(l);touch(l);save();render();}
 
 /* ---------- modal ---------- */
 function fillStageSelect(){$("#f_stage").innerHTML=STAGES.map(s=>`<option value="${s.n}">${String(s.n).padStart(2,"0")} · ${esc(s.name)} — ${esc(s.group)}</option>`).join("");}
@@ -529,15 +570,15 @@ function saveLead(){
   const company=$("#f_company").value.trim();
   if(!company){$("#formErr").style.display="block";$("#f_company").focus();return;}
   const data={company,product:$("#f_product").value,value:Number($("#f_value").value)||0,contact:$("#f_contact").value.trim(),source:$("#f_source").value,phone:$("#f_phone").value.trim(),email:$("#f_email").value.trim(),responsible:$("#f_responsible").value.trim(),priority:$("#f_priority").checked,stage:Number($("#f_stage").value)||1,drive:$("#f_drive").value.trim(),notes:$("#f_notes").value.trim()};
-  if(editingId){const l=state.leads.find(x=>x.id===editingId);Object.assign(l,data);if(l.stage<12)l.outcome="";touch(l);}
-  else{state.leads.push({id:uid(),outcome:"",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),...data});}
+  if(editingId){const l=state.leads.find(x=>x.id===editingId);Object.assign(l,data);if(l.stage<12)l.outcome="";stampQuoted(l);touch(l);}
+  else{const l={id:uid(),outcome:"",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),...data};stampQuoted(l);state.leads.push(l);}
   save();closeModal();render();
 }
 function deleteLead(){if(!editingId)return;if(!confirm("Delete this lead permanently?"))return;state.leads=state.leads.filter(x=>x.id!==editingId);save();closeModal();render();}
 
 /* ---------- export / import ---------- */
 function exportCSV(){
-  const cols=["company","product","value","stage","outcome","priority","responsible","contact","source","phone","email","drive","notes","createdAt","updatedAt"];
+  const cols=["company","product","value","stage","outcome","priority","responsible","contact","source","phone","email","drive","notes","createdAt","updatedAt","quotedAt"];
   const rows=[cols.join(",")];
   state.leads.forEach(l=>{rows.push(cols.map(c=>{let v=c==="stage"?(STAGES.find(s=>s.n===l.stage)||{}).name:l[c];v=v==null?"":String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(","));});
   download(rows.join("\n"),"pipeline_"+new Date().toISOString().slice(0,10)+".csv","text/csv");
@@ -553,7 +594,7 @@ function handleImport(file){
       else{leads=JSON.parse(r.result);}
       if(!Array.isArray(leads))throw new Error("File doesn't contain a list of leads.");
       if(!confirm("Import "+leads.length+" leads? This replaces what's currently on the board."))return;
-      state.leads=leads.map(l=>({id:l.id||uid(),outcome:l.outcome||"",createdAt:l.createdAt||new Date().toISOString(),updatedAt:l.updatedAt||new Date().toISOString(),company:l.company||"",product:l.product||"Sports Infra",value:Number(l.value)||0,responsible:l.responsible||"",priority:l.priority===true||String(l.priority).toLowerCase()==="true",contact:l.contact||"",source:l.source||"",phone:l.phone||"",email:l.email||"",stage:Number(l.stage)||stageFromName(l.stage)||1,drive:l.drive||"",notes:l.notes||""}));
+      state.leads=leads.map(l=>({id:l.id||uid(),outcome:l.outcome||"",createdAt:l.createdAt||new Date().toISOString(),updatedAt:l.updatedAt||new Date().toISOString(),company:l.company||"",product:l.product||"Sports Infra",value:Number(l.value)||0,responsible:l.responsible||"",priority:l.priority===true||String(l.priority).toLowerCase()==="true",contact:l.contact||"",source:l.source||"",phone:l.phone||"",email:l.email||"",stage:Number(l.stage)||stageFromName(l.stage)||1,drive:l.drive||"",notes:l.notes||"",quotedAt:l.quotedAt||null}));
       save();render();
     }catch(e){alert("Couldn't import: "+e.message);}
   };
