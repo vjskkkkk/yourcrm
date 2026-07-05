@@ -1,3 +1,5 @@
+<!doctype html>
+<html lang="en">
 <!--
   Koochie / Terralux — Lead Pipeline Board (Local file edition)
   Stores data in a pipeline.json file you choose (keep it in your Google Drive folder).
@@ -13,7 +15,7 @@
 
 <style>
   :root{
-    --canvas:#EEF1F4; --surface:#FFFFFF; --ink:#16202B; --muted:#5E6A78; --faint:#8A95A1;
+    --canvas:#EEF1F4; --surface:#FFFFFF; --ink:#16202B; --muted:#5E6A78; --faint:#6B7683;
     --border:#DCE1E7; --border-strong:#C7CEd6; --accent:#E8730C; --accent-deep:#C25C04;
     --won:#15803D; --lost:#C0392B;
     --date-green:#15803D; --date-amber:#B45309; --date-yellow:#B7791F; --date-orange:#C2410C; --date-red:#C0392B;
@@ -28,9 +30,13 @@
     --icon-bg:#FFFFFF; --scrollbar-thumb:#cfd6dd; --scrollbar-thumb-hover:#b6bfc8;
     --banner-bg:#FFF7ED; --banner-border:#FCD9B6; --banner-fg:#8A4B12;
     --prio-wash:#FEF5EC;
+    /* interactive surfaces that used to be hardcoded light hex — tokenised so dark mode can flip them */
+    --nav-hover-bg:#FFFFFF;
+    --won-btn-bg:#F2FBF5; --won-btn-border:#BFE6CB; --lost-btn-bg:#FCF3F2; --lost-btn-border:#EDC9C5;
+    --del-hover-bg:#FCF3F2; --overlay-hover:rgba(0,0,0,.06);
   }
   html[data-theme="dark"]{
-    --canvas:#0F151B; --surface:#19212B; --ink:#E7ECF1; --muted:#9AA7B4; --faint:#6E7C8A;
+    --canvas:#0F151B; --surface:#19212B; --ink:#E7ECF1; --muted:#9AA7B4; --faint:#8592A0;
     --border:#2A343F; --border-strong:#3A4654; --accent:#F2840F; --accent-deep:#F5A623;
     --won:#3DD68C; --lost:#F87171;
     --date-green:#3DD68C; --date-amber:#F2B84E; --date-yellow:#FACC15; --date-orange:#FB923C; --date-red:#F87171;
@@ -44,6 +50,9 @@
     --icon-bg:#1F2832; --scrollbar-thumb:#3A4654; --scrollbar-thumb-hover:#4A5664;
     --banner-bg:#3A2A1A; --banner-border:#5A3D1E; --banner-fg:#F5C893;
     --prio-wash:#26201A;
+    --nav-hover-bg:#243240;
+    --won-btn-bg:#15281E; --won-btn-border:#1E4A36; --lost-btn-bg:#2A1A1A; --lost-btn-border:#4A2A2A;
+    --del-hover-bg:#2A1A1A; --overlay-hover:rgba(255,255,255,.08);
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
@@ -52,6 +61,13 @@
   button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
   input,select,textarea{font-family:inherit;font-size:14px}
   .mono{font-family:"JetBrains Mono",monospace}
+  /* visible keyboard focus for everything interactive (mouse clicks stay clean via :focus-visible) */
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
+  [tabindex]:focus-visible,.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+    .card:hover{transform:none}
+  }
 
   /* top bar */
   .topbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:11px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
@@ -93,6 +109,19 @@
   .stat .v small{font-size:12px;color:var(--muted);font-weight:500;margin-left:3px}
   .stat.won .v{color:var(--won)} .stat.lost .v{color:var(--lost)}
 
+  /* save-failure toast */
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(14px);z-index:80;
+    display:none;align-items:center;gap:11px;max-width:calc(100vw - 32px);
+    background:var(--lost);color:#fff;padding:11px 12px 11px 15px;border-radius:11px;box-shadow:var(--shadow-lift);
+    font-size:13px;font-weight:500;opacity:0;transition:opacity .18s,transform .18s}
+  .toast.show{display:flex;opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast svg{width:18px;height:18px;flex:none}
+  .toast .toast-msg{flex:1}
+  .toast-retry{background:rgba(255,255,255,.18);color:#fff;font-weight:600;font-size:12.5px;padding:7px 13px;border-radius:8px}
+  .toast-retry:hover{background:rgba(255,255,255,.3)}
+  .toast-x{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;opacity:.85}
+  .toast-x:hover{opacity:1;background:rgba(255,255,255,.16)} .toast-x svg{width:16px;height:16px}
+
   /* fallback banner */
   .banner{display:none;align-items:center;gap:10px;background:var(--banner-bg);border-bottom:1px solid var(--banner-border);color:var(--banner-fg);padding:9px 20px;font-size:12.5px}
   .banner svg{width:16px;height:16px;flex:none}
@@ -119,7 +148,7 @@
   .stack{display:flex;flex-direction:column;gap:9px;min-height:24px}
 
   /* card */
-  .card{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--g);border-radius:10px;padding:11px 12px 10px;box-shadow:var(--shadow);transition:.14s;position:relative}
+  .card{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--g);border-radius:10px;padding:11px 12px 10px;box-shadow:var(--shadow);transition:.14s;position:relative;cursor:pointer}
   .card:hover{box-shadow:var(--shadow-lift);transform:translateY(-1px)}
   .card.won{border-left-color:var(--won);background:var(--won-card-bg)}
   .card.lost{border-left-color:var(--lost);background:var(--lost-card-bg)}
@@ -131,6 +160,9 @@
   .c-company:hover{color:var(--accent-deep)}
   .c-value{font-family:"JetBrains Mono";font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap}
   .c-prod{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.02em;padding:2px 7px;border-radius:5px;margin-top:6px}
+  .c-outcome{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:2px 7px;border-radius:5px;margin-left:6px}
+  .c-outcome svg{width:11px;height:11px}
+  .c-outcome.won{background:var(--won-btn-bg);color:var(--won)} .c-outcome.lost{background:var(--lost-btn-bg);color:var(--lost)}
   .c-prod.sports{background:var(--prod-sports-bg);color:var(--prod-sports-fg)} .c-prod.terralux{background:var(--prod-terralux-bg);color:var(--prod-terralux-fg)}
   .c-date{display:flex;width:fit-content;align-items:center;gap:4px;font-family:"JetBrains Mono";font-weight:600;margin-top:7px;letter-spacing:.01em;line-height:1;transition:font-size .3s,color .3s}
   .c-date svg{width:1em;height:1em;flex:none;opacity:.85}
@@ -153,14 +185,14 @@
   .card.lost .seg.fill{background:var(--lost)} .card.lost .seg{background:var(--meter-track-lost)}
   .c-foot{display:flex;align-items:center;gap:6px;margin-top:10px}
   .nav{width:30px;height:28px;border-radius:7px;border:1px solid var(--border);display:grid;place-items:center;color:var(--muted);transition:.13s}
-  .nav:hover:not(:disabled){border-color:var(--g);color:var(--g);background:#fff}
+  .nav:hover:not(:disabled){border-color:var(--g);color:var(--g);background:var(--nav-hover-bg)}
   .nav:disabled{opacity:.32;cursor:not-allowed} .nav svg{width:14px;height:14px} .nav.fwd{margin-right:auto}
   .edit{font-size:11px;color:var(--faint);padding:5px 7px;border-radius:6px} .edit:hover{color:var(--ink);background:var(--canvas)}
   .ago{font-size:10px;color:var(--faint);font-family:"JetBrains Mono";margin-left:auto}
   .decide{display:flex;gap:6px;margin-top:10px}
   .decide button{flex:1;padding:7px;border-radius:7px;font-size:11.5px;font-weight:600;border:1px solid}
-  .b-won{color:var(--won);border-color:#BFE6CB;background:#F2FBF5} .b-won:hover{background:var(--won);color:#fff;border-color:var(--won)}
-  .b-lost{color:var(--lost);border-color:#EDC9C5;background:#FCF3F2} .b-lost:hover{background:var(--lost);color:#fff;border-color:var(--lost)}
+  .b-won{color:var(--won);border-color:var(--won-btn-border);background:var(--won-btn-bg)} .b-won:hover{background:var(--won);color:#fff;border-color:var(--won)}
+  .b-lost{color:var(--lost);border-color:var(--lost-btn-border);background:var(--lost-btn-bg)} .b-lost:hover{background:var(--lost);color:#fff;border-color:var(--lost)}
   .reopen{width:100%;margin-top:9px;padding:6px;border:1px solid var(--border);border-radius:7px;font-size:11px;color:var(--muted)} .reopen:hover{color:var(--ink);border-color:var(--border-strong)}
   .empty-col{font-size:11px;color:var(--faint);text-align:center;padding:14px 6px;border:1px dashed var(--border);border-radius:8px}
 
@@ -192,12 +224,12 @@
   .x{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--muted)} .x:hover{background:var(--canvas);color:var(--ink)}
   .modal-body{padding:18px 20px;display:grid;grid-template-columns:1fr 1fr;gap:13px}
   .field{display:flex;flex-direction:column;gap:5px} .field.full{grid-column:1/-1}
-  .field label{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+  .field label,.field .field-label{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
   .field input,.field select,.field textarea{border:1px solid var(--border);border-radius:8px;padding:9px 11px;color:var(--ink);background:var(--surface);outline:none;transition:.13s;width:100%}
   .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(232,115,12,.12)}
   .field textarea{resize:vertical;min-height:62px;line-height:1.45}
   .modal-foot{display:flex;align-items:center;gap:10px;padding:14px 20px 18px;border-top:1px solid var(--border)}
-  .del{color:var(--lost);font-size:12.5px;font-weight:500;padding:8px 10px;border-radius:7px;margin-right:auto} .del:hover{background:#FCF3F2}
+  .del{color:var(--lost);font-size:12.5px;font-weight:500;padding:8px 10px;border-radius:7px;margin-right:auto} .del:hover{background:var(--del-hover-bg)}
   .err{grid-column:1/-1;color:var(--lost);font-size:12px;margin-top:-4px;display:none}
 
   /* ---------- to-do list ---------- */
@@ -207,7 +239,7 @@
   .todo-filterbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--border);font-size:12px;color:var(--muted)}
   .todo-filter-pill{display:inline-flex;align-items:center;gap:6px;background:var(--prio-wash);border:1px solid var(--accent);color:var(--accent-deep);border-radius:999px;padding:4px 6px 4px 11px;font-weight:600;font-size:12px}
   .todo-filter-pill button{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;color:var(--accent-deep)}
-  .todo-filter-pill button:hover{background:rgba(0,0,0,.06)}
+  .todo-filter-pill button:hover{background:var(--overlay-hover)}
   .todo-list{flex:1;overflow-y:auto;padding:8px 12px;min-height:120px}
   .todo-empty{text-align:center;color:var(--faint);font-size:13px;padding:34px 16px;line-height:1.6}
   .todo-row{display:flex;align-items:flex-start;gap:11px;padding:11px 8px;border-radius:9px;transition:.12s}
@@ -229,7 +261,7 @@
   .todo-tag:hover{color:var(--ink);border-color:var(--border-strong)}
   .todo-tag.linked{color:var(--accent-deep);border-color:var(--accent);background:var(--prio-wash)}
   .todo-jump{display:inline-grid;place-items:center;margin-left:3px;color:var(--accent-deep);width:15px;height:15px;border-radius:4px}
-  .todo-jump:hover{background:rgba(0,0,0,.06)} .todo-jump svg{width:12px;height:12px}
+  .todo-jump:hover{background:var(--overlay-hover)} .todo-jump svg{width:12px;height:12px}
   .todo-compose{border-top:1px solid var(--border);padding:12px 20px 16px;position:relative}
   .todo-row-compose{display:flex;gap:8px;align-items:center}
   .todo-compose .todo-author,.todo-compose .todo-text{border:1px solid var(--border);border-radius:8px;padding:9px 11px;color:var(--ink);background:var(--surface);outline:none;transition:.13s}
@@ -249,6 +281,11 @@
   ::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:8px;border:3px solid var(--canvas)} ::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-thumb-hover)}
   @media (max-width:560px){ .modal-body{grid-template-columns:1fr} .stat{min-width:96px;padding:10px 14px}
     .todo-row-compose{flex-wrap:wrap} .todo-compose .todo-author{width:100%} .todo-suggest{left:16px;right:16px} }
+  /* touch devices: hit areas reach the ~44px minimum without changing desktop density */
+  @media (pointer:coarse){
+    .nav{width:44px;height:40px} .todo-del{width:40px;height:40px;opacity:1} .x{width:40px;height:40px}
+    .chip{padding:10px 15px} .edit{padding:9px 11px} .mini{padding:9px 11px}
+  }
 </style>
 
 <script>
@@ -256,18 +293,18 @@
 (function(){try{var t=localStorage.getItem("pipeline_theme");if(t!=="light"&&t!=="dark"){t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";}document.documentElement.dataset.theme=t;}catch(e){}})();
 </script>
 
-<div class="topbar">
+<header class="topbar">
   <div class="brand">
     <img class="brandlogo light" src="koochie-logo.png" alt="Koochie · Celebrating 22 years of pure excellence"/>
     <img class="brandlogo dark" src="koochie-logo-white.png" alt="" aria-hidden="true"/>
     <div class="brand-divider"></div>
     <div><h1>Pipeline</h1><div class="sub">Sports Infra · Terralux</div></div>
   </div>
-  <div class="filters" id="filters">
+  <nav class="filters" id="filters" aria-label="Filter by product line">
     <button class="chip" data-prod="all" data-on="true">All</button>
     <button class="chip" data-prod="Sports Infra">Sports Infra</button>
     <button class="chip" data-prod="Terralux">Terralux</button>
-  </div>
+  </nav>
   <div class="filters">
     <button class="chip" id="prioFilter" data-on="false" title="Show only priority leads, across all stages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>Priority</button>
   </div>
@@ -297,7 +334,7 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add lead
   </button>
   <input id="importFile" type="file" accept=".json,.csv,application/json" style="display:none"/>
-</div>
+</header>
 
 <div class="banner" id="banner">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
@@ -306,29 +343,37 @@
 
 <div class="stats" id="stats"></div>
 
-<div class="board-wrap" id="boardWrap"></div>
+<main class="board-wrap" id="boardWrap"></main>
+
+<!-- save-failure toast -->
+<div class="toast" id="saveToast" role="alert" aria-live="assertive">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+  <span class="toast-msg" id="saveToastMsg">Couldn't save your changes.</span>
+  <button class="toast-retry" id="saveRetry">Retry</button>
+  <button class="toast-x" id="saveToastX" aria-label="Dismiss"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
 
 <!-- Modal -->
 <div class="overlay" id="overlay">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-head">
       <h3 id="modalTitle">Add lead</h3>
       <button class="x" id="closeModal" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="modal-body">
-      <div class="field full"><label>Company / Client *</label><input id="f_company" type="text" placeholder="e.g. DLF — 5 Lake Park"/></div>
-      <div class="field"><label>Product line</label><select id="f_product"><option>Sports Infra</option><option>Terralux</option></select></div>
-      <div class="field"><label>Est. value (₹)</label><input id="f_value" type="number" min="0" step="10000" placeholder="e.g. 4500000"/></div>
-      <div class="field"><label>Contact person</label><input id="f_contact" type="text" placeholder="Name"/></div>
-      <div class="field"><label>Source</label><select id="f_source"><option>Email</option><option>WhatsApp</option><option>Call</option><option>Referral</option><option>Website</option><option>Tender</option><option>Other</option></select></div>
-      <div class="field"><label>Phone</label><input id="f_phone" type="text" placeholder="+91…"/></div>
-      <div class="field"><label>Email</label><input id="f_email" type="text" placeholder="name@company.com"/></div>
-      <div class="field"><label>Responsible</label><input id="f_responsible" type="text" list="responsibleList" placeholder="Owner / who's chasing" autocomplete="off"/><datalist id="responsibleList"></datalist></div>
-      <div class="field"><label>Priority</label><label class="prio-check"><input id="f_priority" type="checkbox"/><span>Flag as priority</span></label></div>
-      <div class="field full"><label>Stage</label><select id="f_stage"></select></div>
-      <div class="field full"><label>Drive link (quote / design folder)</label><input id="f_drive" type="text" placeholder="https://drive.google.com/…"/></div>
-      <div class="field full"><label>Notes</label><textarea id="f_notes" placeholder="Latest status, what's pending, who to chase…"></textarea></div>
-      <div class="err" id="formErr">Company name is required.</div>
+      <div class="field full"><label for="f_company">Company / Client *</label><input id="f_company" type="text" placeholder="e.g. DLF — 5 Lake Park" autocomplete="organization"/></div>
+      <div class="field"><label for="f_product">Product line</label><select id="f_product"><option>Sports Infra</option><option>Terralux</option></select></div>
+      <div class="field"><label for="f_value">Est. value (₹)</label><input id="f_value" type="number" inputmode="numeric" min="0" step="10000" placeholder="e.g. 4500000"/></div>
+      <div class="field"><label for="f_contact">Contact person</label><input id="f_contact" type="text" placeholder="Name" autocomplete="name"/></div>
+      <div class="field"><label for="f_source">Source</label><select id="f_source"><option>Email</option><option>WhatsApp</option><option>Call</option><option>Referral</option><option>Website</option><option>Tender</option><option>Other</option></select></div>
+      <div class="field"><label for="f_phone">Phone</label><input id="f_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91…"/></div>
+      <div class="field"><label for="f_email">Email</label><input id="f_email" type="email" inputmode="email" autocomplete="email" placeholder="name@company.com"/></div>
+      <div class="field"><label for="f_responsible">Responsible</label><input id="f_responsible" type="text" list="responsibleList" placeholder="Owner / who's chasing" autocomplete="off"/><datalist id="responsibleList"></datalist></div>
+      <div class="field"><span class="field-label">Priority</span><label class="prio-check"><input id="f_priority" type="checkbox"/><span>Flag as priority</span></label></div>
+      <div class="field full"><label for="f_stage">Stage</label><select id="f_stage"></select></div>
+      <div class="field full"><label for="f_drive">Drive link (quote / design folder)</label><input id="f_drive" type="url" inputmode="url" placeholder="https://drive.google.com/…"/></div>
+      <div class="field full"><label for="f_notes">Notes</label><textarea id="f_notes" placeholder="Latest status, what's pending, who to chase…"></textarea></div>
+      <div class="err" id="formErr" role="alert">Company name is required.</div>
     </div>
     <div class="modal-foot">
       <button class="del" id="deleteBtn" style="display:none">Delete lead</button>
@@ -340,9 +385,9 @@
 
 <!-- To-Do modal -->
 <div class="overlay" id="todoOverlay">
-  <div class="modal todo-modal">
+  <div class="modal todo-modal" role="dialog" aria-modal="true" aria-labelledby="todoModalTitle">
     <div class="modal-head">
-      <h3>Team to-do</h3>
+      <h3 id="todoModalTitle">Team to-do</h3>
       <button class="x" id="closeTodo" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="todo-filterbar" id="todoFilterBar" style="display:none"></div>
@@ -385,7 +430,7 @@ const TODO_LS_KEY = "pipeline_todos_cache_v1";
 let MODE = null; // 'server' | 'fsa' | 'local'
 
 let state={leads:[],todos:[],todoFilter:null,product:"all",priorityOnly:false,search:"",ready:false};
-let editingId=null, saveTimer=null, todoSaveTimer=null;
+let editingId=null, saveTimer=null, todoSaveTimer=null, modalReturnFocus=null;
 let fileHandle=null, connected=false;
 let todoAuthor = "";
 try{todoAuthor = localStorage.getItem("todo_author") || "";}catch(e){}
@@ -515,16 +560,18 @@ async function pollRefresh(){
   }catch(e){}
 }
 
-function setSave(s){const d=$("#saveDot");if(!d)return;d.className="savedot"+(s==="saving"?" saving":s==="error"?" error":"");d.title=s==="saving"?"Saving…":s==="error"?"Save failed":"Saved";}
+function setSave(s){const d=$("#saveDot");if(!d)return;d.className="savedot"+(s==="saving"?" saving":s==="error"?" error":"");d.title=s==="saving"?"Saving…":s==="error"?"Save failed":"Saved";if(s==="saved")hideSaveToast();}
+function showSaveToast(msg){const t=$("#saveToast");if(!t)return;$("#saveToastMsg").textContent=msg||"Couldn't save your changes — they're kept on this device only.";t.classList.add("show");}
+function hideSaveToast(){const t=$("#saveToast");if(t)t.classList.remove("show");}
 function cache(){try{localStorage.setItem(LS_KEY,JSON.stringify(state.leads));}catch(e){}}
 function save(){
   cache();
   if(MODE==="server"){
     setSave("saving");clearTimeout(saveTimer);
-    saveTimer=setTimeout(async()=>{try{await serverSave();setSave("saved");}catch(e){setSave("error");console.error(e);}},250);
+    saveTimer=setTimeout(async()=>{try{await serverSave();setSave("saved");}catch(e){setSave("error");if(e.code!==401)showSaveToast("Couldn't sync to the cloud — your changes are safe on this device. Check your connection and retry.");console.error(e);}},250);
   }else if(MODE==="fsa"&&fileHandle){
     setSave("saving");clearTimeout(saveTimer);
-    saveTimer=setTimeout(async()=>{try{await writeFile();setSave("saved");}catch(e){setSave("error");console.error(e);}},250);
+    saveTimer=setTimeout(async()=>{try{await writeFile();setSave("saved");}catch(e){setSave("error");showSaveToast("Couldn't write to your pipeline file — your changes are safe in this browser. Retry to try again.");console.error(e);}},250);
   }else{setSave("saved");} // local: localStorage already written
 }
 async function reloadData(){
@@ -647,8 +694,9 @@ function cardHTML(l){
   else{foot=`<div class="c-foot"><button class="nav fwd" data-act="back" data-id="${l.id}" ${l.stage<=1?"disabled":""} title="Move back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><button class="nav" data-act="next" data-id="${l.id}" title="Advance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button><button class="edit" data-act="edit" data-id="${l.id}">Edit</button><span class="ago">${ago(l.updatedAt)}</span></div>`;}
   const driveBtn=l.drive?`<a class="c-drive" href="${esc(l.drive)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></svg>Quote / design folder</a>`:"";
   const flag=l.priority?`<span class="c-flag" title="Priority"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></span>`:"";
+  const outcomeBadge=outc==="won"?`<span class="c-outcome won"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Won</span>`:outc==="lost"?`<span class="c-outcome lost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Lost</span>`:"";
   const owner=l.responsible?`<div class="c-line c-owner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>${esc(l.responsible)}</div>`:"";
-  return `<div class="card ${outc}${l.priority?" prio":""}" id="card-${l.id}" style="--g:var(${st.v})"><div class="c-top"><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}<span class="c-value">${fmtINR(l.value)}</span></div>${dateBadgeHTML(l)}<span class="c-prod ${prodCls}">${esc(l.product)}</span>${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${driveBtn}<div class="meter">${meter}</div>${foot}</div>`;
+  return `<div class="card ${outc}${l.priority?" prio":""}" id="card-${l.id}" style="--g:var(${st.v})"><div class="c-top"><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}<span class="c-value">${fmtINR(l.value)}</span></div>${dateBadgeHTML(l)}<span class="c-prod ${prodCls}">${esc(l.product)}</span>${outcomeBadge}${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${driveBtn}<div class="meter">${meter}</div>${foot}</div>`;
 }
 function emptyState(){
   return `<div class="center"><div class="box"><div class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="6" rx="1"/></svg></div><h2>Your board is empty</h2><p>Add a lead the moment it lands — email, WhatsApp, a call — and walk it across the 12 stages with one tap.</p><div class="acts"><button class="btn btn-primary" id="emptyAdd"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add your first lead</button><button class="btn btn-ghost" id="emptySample">Load sample leads</button></div></div></div>`;
@@ -665,6 +713,7 @@ function fillStageSelect(){$("#f_stage").innerHTML=STAGES.map(s=>`<option value=
 const SEED_OWNERS=["Anshul","Rajiv","Nandamani","Bhaskaran","Praful"];
 function fillResponsibleList(){const names=[...new Set([...SEED_OWNERS,...state.leads.map(l=>(l.responsible||"").trim())].filter(Boolean))].sort((a,b)=>a.localeCompare(b));$("#responsibleList").innerHTML=names.map(n=>`<option value="${esc(n)}"></option>`).join("");}
 function openModal(id){
+  modalReturnFocus=document.activeElement;
   editingId=id||null;$("#formErr").style.display="none";fillStageSelect();fillResponsibleList();
   if(id){const l=state.leads.find(x=>x.id===id);$("#modalTitle").textContent="Edit lead";$("#deleteBtn").style.display="block";
     $("#f_company").value=l.company||"";$("#f_product").value=l.product||"Sports Infra";$("#f_value").value=l.value||"";$("#f_contact").value=l.contact||"";$("#f_source").value=l.source||"Email";$("#f_phone").value=l.phone||"";$("#f_email").value=l.email||"";$("#f_responsible").value=l.responsible||"";$("#f_priority").checked=!!l.priority;$("#f_stage").value=l.stage||1;$("#f_drive").value=l.drive||"";$("#f_notes").value=l.notes||"";
@@ -672,7 +721,7 @@ function openModal(id){
     ["f_company","f_value","f_contact","f_phone","f_email","f_responsible","f_drive","f_notes"].forEach(i=>$("#"+i).value="");$("#f_priority").checked=false;$("#f_product").value=state.product!=="all"?state.product:"Sports Infra";$("#f_source").value="Email";$("#f_stage").value=1;}
   $("#overlay").classList.add("show");setTimeout(()=>$("#f_company").focus(),30);
 }
-function closeModal(){$("#overlay").classList.remove("show");editingId=null;}
+function closeModal(){$("#overlay").classList.remove("show");editingId=null;if(modalReturnFocus&&modalReturnFocus.focus){modalReturnFocus.focus();}modalReturnFocus=null;}
 function saveLead(){
   const company=$("#f_company").value.trim();
   if(!company){$("#formErr").style.display="block";$("#f_company").focus();return;}
@@ -703,7 +752,12 @@ function handleImport(file){
       if(!confirm("Import "+leads.length+" leads? This replaces what's currently on the board."))return;
       state.leads=leads.map(l=>({id:l.id||uid(),outcome:l.outcome||"",createdAt:l.createdAt||new Date().toISOString(),updatedAt:l.updatedAt||new Date().toISOString(),company:l.company||"",product:l.product||"Sports Infra",value:Number(l.value)||0,responsible:l.responsible||"",priority:l.priority===true||String(l.priority).toLowerCase()==="true",contact:l.contact||"",source:l.source||"",phone:l.phone||"",email:l.email||"",stage:Number(l.stage)||stageFromName(l.stage)||1,drive:l.drive||"",notes:l.notes||"",quotedAt:l.quotedAt||null}));
       save();render();
-    }catch(e){alert("Couldn't import: "+e.message);}
+    }catch(e){
+      const msg=(e instanceof SyntaxError)
+        ? "That file isn't a valid pipeline backup — it looks damaged or isn't a .json/.csv export from here. Try exporting a fresh copy."
+        : "Couldn't import that file: "+e.message;
+      alert(msg);
+    }
   };
   r.readAsText(file);
 }
@@ -785,13 +839,14 @@ function renderTagPreview(){
 }
 function openTodos(){
   if(!connected)return;
+  modalReturnFocus=document.activeElement;
   $("#todoAuthorInput").value=todoAuthor;
   $("#todoText").value="";hideSuggest();renderTagPreview();renderTodos();
   $("#todoOverlay").classList.add("show");
   setTimeout(()=>{const el=todoAuthor?$("#todoText"):$("#todoAuthorInput");if(el)el.focus();},30);
   if(MODE==="server")todosLoad().then(()=>{renderTodos();updateTodoBadge();}).catch(()=>{});
 }
-function closeTodos(){$("#todoOverlay").classList.remove("show");hideSuggest();}
+function closeTodos(){$("#todoOverlay").classList.remove("show");hideSuggest();if(modalReturnFocus&&modalReturnFocus.focus){modalReturnFocus.focus();}modalReturnFocus=null;}
 function addTodo(){
   const text=$("#todoText").value.trim(),author=$("#todoAuthorInput").value.trim();
   if(!text){$("#todoText").focus();return;}
@@ -869,6 +924,8 @@ $("#addBtn").addEventListener("click",()=>{if(!connected)return;openModal();});
 $("#exportBtn").addEventListener("click",ev=>{ ev.shiftKey?exportJSON():exportCSV(); });
 $("#importBtn").addEventListener("click",()=>$("#importFile").click());
 $("#importFile").addEventListener("change",e=>{const f=e.target.files[0];if(f)handleImport(f);e.target.value="";});
+$("#saveRetry").addEventListener("click",()=>{hideSaveToast();save();});
+$("#saveToastX").addEventListener("click",hideSaveToast);
 $("#reloadBtn").addEventListener("click",reloadData);
 $("#changeBtn").addEventListener("click",connectExisting);
 $("#logoutBtn").addEventListener("click",logout);
@@ -877,7 +934,19 @@ $("#cancelBtn").addEventListener("click",closeModal);
 $("#saveBtn").addEventListener("click",saveLead);
 $("#deleteBtn").addEventListener("click",deleteLead);
 $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeModal();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#overlay").classList.contains("show"))closeModal();else if($("#todoOverlay").classList.contains("show"))closeTodos();}});
+/* keep Tab focus inside an open modal, and Escape to close */
+function openOverlayEl(){if($("#overlay").classList.contains("show"))return $("#overlay");if($("#todoOverlay").classList.contains("show"))return $("#todoOverlay");return null;}
+function focusables(root){return [...root.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(el=>el.offsetParent!==null);}
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){if($("#overlay").classList.contains("show"))closeModal();else if($("#todoOverlay").classList.contains("show"))closeTodos();return;}
+  if(e.key==="Tab"){
+    const ov=openOverlayEl();if(!ov)return;
+    const f=focusables(ov);if(!f.length)return;
+    const first=f[0],last=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+  }
+});
 
 /* to-do events */
 $("#todoBtn").addEventListener("click",openTodos);
@@ -913,7 +982,14 @@ function applyThemeIcon(){const b=$("#themeBtn");if(!b)return;const dark=current
 function toggleTheme(){const next=currentTheme()==="dark"?"light":"dark";document.documentElement.dataset.theme=next;try{localStorage.setItem("pipeline_theme",next);}catch(e){}applyThemeIcon();}
 $("#themeBtn").addEventListener("click",toggleTheme);
 applyThemeIcon();
-$("#boardWrap").addEventListener("click",e=>{const t=e.target.closest("[data-act]");if(!t)return;const id=t.dataset.id,act=t.dataset.act;if(act==="next")moveLead(id,1);else if(act==="back")moveLead(id,-1);else if(act==="won")setOutcome(id,"won");else if(act==="lost")setOutcome(id,"lost");else if(act==="reopen")reopen(id);else if(act==="edit")openModal(id);});
+$("#boardWrap").addEventListener("click",e=>{
+  const t=e.target.closest("[data-act]");
+  if(t){const id=t.dataset.id,act=t.dataset.act;if(act==="next")moveLead(id,1);else if(act==="back")moveLead(id,-1);else if(act==="won")setOutcome(id,"won");else if(act==="lost")setOutcome(id,"lost");else if(act==="reopen")reopen(id);else if(act==="edit")openModal(id);return;}
+  // click anywhere else on a card opens its editor — but leave links and control buttons alone
+  if(e.target.closest("a,button"))return;
+  const card=e.target.closest(".card");
+  if(card&&card.id.indexOf("card-")===0)openModal(card.id.slice(5));
+});
 
 /* ---------- init ---------- */
 (async function init(){
