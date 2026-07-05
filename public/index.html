@@ -36,23 +36,54 @@
     --del-hover-bg:#FCF3F2; --overlay-hover:rgba(0,0,0,.06);
   }
   html[data-theme="dark"]{
-    --canvas:#0F151B; --surface:#19212B; --ink:#E7ECF1; --muted:#9AA7B4; --faint:#8592A0;
-    --border:#2A343F; --border-strong:#3A4654; --accent:#F2840F; --accent-deep:#F5A623;
+    /* near-black glassmorphism palette (violet accent) */
+    --canvas:#0A0A0F; --surface:rgba(255,255,255,.04); --ink:#ECECF2; --muted:#9A9AA6; --faint:#8A8A97;
+    --border:rgba(255,255,255,.08); --border-strong:rgba(255,255,255,.14); --accent:#7C6BF5; --accent-deep:#A99BFF;
     --won:#3DD68C; --lost:#F87171;
     --date-green:#3DD68C; --date-amber:#F2B84E; --date-yellow:#FACC15; --date-orange:#FB923C; --date-red:#F87171;
-    --shadow:0 1px 2px rgba(0,0,0,.4), 0 4px 14px rgba(0,0,0,.35);
-    --shadow-lift:0 8px 26px rgba(0,0,0,.55);
+    --shadow:0 4px 24px rgba(0,0,0,.45);
+    --shadow-lift:0 14px 44px rgba(0,0,0,.6);
     --g-intake:#8593A3; --g-design:#2DD4BF; --g-approval:#8B92F8; --g-client:#C084FC; --g-closed:#94A3B8;
-    --btn-primary-bg:#E8EDF2; --btn-primary-fg:#16202B; --btn-primary-hover:#FFFFFF;
-    --won-card-bg:linear-gradient(0deg,#15281E,#19212B); --lost-card-bg:linear-gradient(0deg,#2A1A1A,#19212B);
+    --btn-primary-bg:#6D5EF0; --btn-primary-fg:#FFFFFF; --btn-primary-hover:#7E70FF;
+    --won-card-bg:linear-gradient(0deg,rgba(61,214,140,.10),rgba(255,255,255,.04)); --lost-card-bg:linear-gradient(0deg,rgba(248,113,113,.10),rgba(255,255,255,.04));
     --prod-sports-bg:#14352C; --prod-sports-fg:#6EE7B7; --prod-terralux-bg:#2A2147; --prod-terralux-fg:#C4B5FD;
-    --meter-track:#2A343F; --meter-track-won:#1E4A36; --meter-track-lost:#4A2A2A;
-    --icon-bg:#1F2832; --scrollbar-thumb:#3A4654; --scrollbar-thumb-hover:#4A5664;
+    --meter-track:rgba(255,255,255,.10); --meter-track-won:#1E4A36; --meter-track-lost:#4A2A2A;
+    --icon-bg:rgba(255,255,255,.05); --scrollbar-thumb:rgba(255,255,255,.14); --scrollbar-thumb-hover:rgba(255,255,255,.22);
     --banner-bg:#3A2A1A; --banner-border:#5A3D1E; --banner-fg:#F5C893;
-    --prio-wash:#26201A;
-    --nav-hover-bg:#243240;
-    --won-btn-bg:#15281E; --won-btn-border:#1E4A36; --lost-btn-bg:#2A1A1A; --lost-btn-border:#4A2A2A;
-    --del-hover-bg:#2A1A1A; --overlay-hover:rgba(255,255,255,.08);
+    --prio-wash:rgba(124,107,245,.12);
+    --glass-blur:blur(14px) saturate(160%);
+    --nav-hover-bg:rgba(255,255,255,.08);
+    --won-btn-bg:rgba(61,214,140,.10); --won-btn-border:rgba(61,214,140,.28); --lost-btn-bg:rgba(248,113,113,.10); --lost-btn-border:rgba(248,113,113,.28);
+    --del-hover-bg:rgba(248,113,113,.12); --overlay-hover:rgba(255,255,255,.08);
+  }
+  /* ---------- dark glassmorphism (dark theme only; light theme untouched) ---------- */
+  html[data-theme="dark"] body{
+    background:
+      radial-gradient(1100px 620px at 80% -8%, rgba(124,107,245,.12), transparent 60%),
+      radial-gradient(900px 520px at 6% 110%, rgba(80,120,255,.07), transparent 60%),
+      var(--canvas);
+    background-attachment:fixed;
+  }
+  html[data-theme="dark"] .topbar,
+  html[data-theme="dark"] .stats,
+  html[data-theme="dark"] .modal,
+  html[data-theme="dark"] .card,
+  html[data-theme="dark"] .todo-suggest{
+    -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur);
+  }
+  html[data-theme="dark"] .card{border-radius:14px}
+  /* modal + dropdown carry forms/lists — keep them mostly opaque so text stays legible over the dimmed board */
+  html[data-theme="dark"] .modal{background:rgba(20,20,27,.82)}
+  html[data-theme="dark"] .todo-suggest{background:rgba(20,20,27,.94)}
+  html[data-theme="dark"] .field input,
+  html[data-theme="dark"] .field select,
+  html[data-theme="dark"] .field textarea{background:rgba(255,255,255,.05)}
+  /* fallback where backdrop-filter is unsupported/disabled: give glass surfaces an opaque-ish dark fill */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))){
+    html[data-theme="dark"] .card,
+    html[data-theme="dark"] .modal,
+    html[data-theme="dark"] .topbar,
+    html[data-theme="dark"] .stats{background:#15151C}
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
