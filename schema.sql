@@ -18,3 +18,23 @@ CREATE TABLE IF NOT EXISTS todos (
 );
 
 INSERT OR IGNORE INTO todos (id, data, updated_at) VALUES (1, '[]', '');
+
+-- Per-user accounts (dashboard overhaul). Signup requires the invite code
+-- (= APP_PASSWORD secret); passwords are stored as self-describing PBKDF2
+-- strings so the iteration count can be raised later without breaking rows.
+CREATE TABLE IF NOT EXISTS users (
+  email      TEXT PRIMARY KEY,           -- lowercased, trimmed
+  name       TEXT NOT NULL,
+  pass       TEXT NOT NULL,              -- "pbkdf2$sha256$100000$<salt_b64url>$<hash_b64url>"
+  role       TEXT NOT NULL DEFAULT 'member',
+  created_at TEXT NOT NULL DEFAULT ''
+);
+
+-- Team projects/strategies. Same single-row blob pattern as `board`/`todos`.
+CREATE TABLE IF NOT EXISTS projects (
+  id         INTEGER PRIMARY KEY CHECK (id = 1),
+  data       TEXT NOT NULL DEFAULT '[]',
+  updated_at TEXT NOT NULL DEFAULT ''
+);
+
+INSERT OR IGNORE INTO projects (id, data, updated_at) VALUES (1, '[]', '');
