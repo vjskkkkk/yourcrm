@@ -245,6 +245,13 @@
   .center .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px}
   .center .gerr{color:var(--lost);font-size:12.5px;margin-top:14px;min-height:16px}
   .linkbtn{background:none;color:var(--accent-deep);font-size:12.5px;text-decoration:underline;font-weight:500;padding:6px}
+  /* auth card (sign in / create account) */
+  .auth-tabs{display:flex;gap:6px;justify-content:center;margin:0 0 16px;border:1px solid var(--border);border-radius:10px;padding:4px;width:max-content;margin-left:auto;margin-right:auto}
+  .auth-tab{padding:7px 16px;border-radius:7px;font-size:13px;font-weight:600;color:var(--muted);background:none}
+  .auth-tab[data-on="true"]{background:var(--accent);color:#fff}
+  .auth-form{display:flex;flex-direction:column;gap:11px;max-width:300px;margin:14px auto 0}
+  .auth-form input{border:1px solid var(--border);border-radius:9px;padding:11px 13px;font-size:15px;outline:none;background:var(--surface);color:var(--ink)}
+  .auth-form input:focus{border-color:var(--accent)}
 
   /* modal */
   .overlay{position:fixed;inset:0;background:rgba(22,32,43,.42);backdrop-filter:blur(2px);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:50;overflow:auto}
@@ -460,7 +467,7 @@ const LS_KEY = "pipeline_leads_cache_v1";
 const TODO_LS_KEY = "pipeline_todos_cache_v1";
 let MODE = null; // 'server' | 'fsa' | 'local'
 
-let state={leads:[],todos:[],todoFilter:null,product:"all",priorityOnly:false,search:"",ready:false};
+let state={leads:[],todos:[],todoFilter:null,product:"all",priorityOnly:false,search:"",ready:false,user:null,members:[]};
 let editingId=null, saveTimer=null, todoSaveTimer=null, modalReturnFocus=null;
 let fileHandle=null, connected=false;
 let todoAuthor = "";
@@ -506,7 +513,7 @@ async function writeFile(){const w=await fileHandle.createWritable();await w.wri
 
 /* ---------- server ops (cloud or local helper — any browser, incl. phone) ---------- */
 async function serverLoad(){const r=await fetch("/api/leads",{cache:"no-store"});if(r.status===401){const e=new Error("auth");e.code=401;throw e;}if(!r.ok)throw new Error("HTTP "+r.status);state.leads=await r.json();if(!Array.isArray(state.leads))state.leads=[];}
-async function serverSave(){const r=await fetch("/api/leads",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(state.leads,null,2)});if(r.status===401){stopPolling();showLogin("Your session expired — sign in again.");const e=new Error("auth");e.code=401;throw e;}if(!r.ok)throw new Error("HTTP "+r.status);}
+async function serverSave(){const r=await fetch("/api/leads",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(state.leads,null,2)});if(r.status===401){stopPolling();showAuth("login","Your session expired — sign in again.");const e=new Error("auth");e.code=401;throw e;}if(!r.ok)throw new Error("HTTP "+r.status);}
 
 /* ---------- shared to-do list (its own D1 blob at /api/todos) ---------- */
 function todoCache(){try{localStorage.setItem(TODO_LS_KEY,JSON.stringify(state.todos));}catch(e){}}
@@ -522,7 +529,7 @@ function todosSave(){
   todoCache();
   if(MODE==="server"){
     clearTimeout(todoSaveTimer);
-    todoSaveTimer=setTimeout(async()=>{try{const r=await fetch("/api/todos",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(state.todos,null,2)});if(r.status===401){stopPolling();showLogin("Your session expired — sign in again.");return;}}catch(e){console.error(e);}finally{todoSaveTimer=null;}},250);
+    todoSaveTimer=setTimeout(async()=>{try{const r=await fetch("/api/todos",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(state.todos,null,2)});if(r.status===401){stopPolling();showAuth("login","Your session expired — sign in again.");return;}}catch(e){console.error(e);}finally{todoSaveTimer=null;}},250);
   }
 }
 async function pollTodos(){
@@ -539,38 +546,90 @@ async function pollTodos(){
   }catch(e){}
 }
 
-/* ---------- auth (cloud) ---------- */
-function showLogin(err){
-  connected=false;stopPolling();
+/* ---------- auth (cloud, per-user accounts) ---------- */
+function showAuth(mode,err){
+  connected=false;state.user=null;stopPolling();
+  document.body.dataset.authed="";
   $("#filebar").style.display="none";
+  const signin=mode!=="signup";
   $("#boardWrap").innerHTML=`<div class="center"><div class="box">
     <div class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-    <h2>Sign in</h2>
-    <p>Enter your password to open the pipeline.</p>
-    <form id="loginForm" style="display:flex;flex-direction:column;gap:11px;max-width:280px;margin:18px auto 0">
-      <input id="loginPw" type="password" placeholder="Password" autocomplete="current-password" style="border:1px solid var(--border);border-radius:9px;padding:11px 13px;font-size:15px;outline:none"/>
+    <h2>${signin?"Sign in":"Create your account"}</h2>
+    <p>${signin?"Sign in with your email to open the pipeline.":"Use the team invite code to create your own login."}</p>
+    <div class="auth-tabs" role="tablist">
+      <button class="auth-tab" id="authTabIn" role="tab" data-on="${signin}">Sign in</button>
+      <button class="auth-tab" id="authTabUp" role="tab" data-on="${!signin}">Create account</button>
+    </div>
+    ${signin?`
+    <form id="authForm" class="auth-form">
+      <input id="authEmail" type="email" placeholder="Email" autocomplete="email" required/>
+      <input id="authPw" type="password" placeholder="Password" autocomplete="current-password" required/>
       <button class="btn btn-primary" type="submit" style="justify-content:center">Sign in</button>
-    </form>
+    </form>`:`
+    <form id="authForm" class="auth-form">
+      <input id="authName" type="text" placeholder="Your name" autocomplete="name" required/>
+      <input id="authEmail" type="email" placeholder="Email" autocomplete="email" required/>
+      <input id="authPw" type="password" placeholder="Password (min 8 characters)" autocomplete="new-password" minlength="8" required/>
+      <input id="authInvite" type="password" placeholder="Team invite code" autocomplete="off" required/>
+      <button class="btn btn-primary" type="submit" style="justify-content:center">Create account</button>
+    </form>`}
     <div class="gerr">${esc(err||"")}</div>
   </div></div>`;
-  const f=$("#loginForm");if(f)f.onsubmit=doLogin;setTimeout(()=>{const p=$("#loginPw");if(p)p.focus();},30);
+  $("#authTabIn").onclick=()=>showAuth("login");
+  $("#authTabUp").onclick=()=>showAuth("signup");
+  $("#authForm").onsubmit=signin?doLogin:doSignup;
+  setTimeout(()=>{const p=$(signin?"#authEmail":"#authName");if(p)p.focus();},30);
+}
+async function membersLoad(){
+  if(MODE!=="server"||!state.user)return;
+  try{const r=await fetch("/api/members",{cache:"no-store"});if(!r.ok)return;const d=await r.json();if(Array.isArray(d))state.members=d;}catch(e){}
+}
+async function enterApp(user){
+  state.user=user;MODE="server";connected=true;
+  document.body.dataset.authed="1";
+  if(user&&user.name&&!todoAuthor){todoAuthor=user.name;try{localStorage.setItem("todo_author",todoAuthor);}catch(e){}}
+  $("#filebar").style.display="flex";
+  $("#fileName").textContent="Synced · cloud";
+  $("#changeBtn").style.display="none";
+  $("#logoutBtn").style.display="inline-block";
+  try{await serverLoad();setSave("saved");}
+  catch(e){
+    if(e.code===401){showAuth("login");return;}
+    try{const t=localStorage.getItem(LS_KEY);state.leads=t?JSON.parse(t):[];}catch(_){state.leads=[];}
+    setSave("error");
+  }
+  try{await todosLoad();}catch(_){}
+  membersLoad().catch(()=>{});
+  $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
+  render();updateTodoBadge();startPolling();
 }
 async function doLogin(e){
   e.preventDefault();gateErr("");
-  const pw=$("#loginPw").value;
+  const email=$("#authEmail").value.trim(),pw=$("#authPw").value;
   try{
-    const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:pw})});
-    if(r.status===401){gateErr("Wrong password. Try again.");$("#loginPw").select();return;}
+    const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password:pw})});
+    if(r.status===401){gateErr("Invalid email or password. Try again.");$("#authPw").select();return;}
     if(!r.ok)throw new Error("HTTP "+r.status);
-    MODE="server";connected=true;
-    $("#filebar").style.display="flex";$("#logoutBtn").style.display="inline-block";
-    await serverLoad();setSave("saved");
-    try{await todosLoad();}catch(_){}
-    $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
-    render();updateTodoBadge();startPolling();
+    const d=await r.json();
+    await enterApp(d.user);
   }catch(err){gateErr("Couldn't sign in: "+err.message);}
 }
-async function logout(){try{await fetch("/api/logout",{method:"POST"});}catch(e){}showLogin();}
+async function doSignup(e){
+  e.preventDefault();gateErr("");
+  const name=$("#authName").value.trim(),email=$("#authEmail").value.trim(),pw=$("#authPw").value,invite=$("#authInvite").value;
+  try{
+    const r=await fetch("/api/signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,email,password:pw,invite})});
+    if(!r.ok){
+      let msg="Couldn't create the account.";
+      try{const d=await r.json();if(d&&d.error)msg=d.error;}catch(_){}
+      gateErr(msg.charAt(0).toUpperCase()+msg.slice(1));
+      return;
+    }
+    const d=await r.json();
+    await enterApp(d.user);
+  }catch(err){gateErr("Couldn't create the account: "+err.message);}
+}
+async function logout(){try{await fetch("/api/logout",{method:"POST"});}catch(e){}showAuth("login");}
 
 /* ---------- live refresh across devices ---------- */
 let pollTimer=null;
@@ -584,7 +643,7 @@ async function pollRefresh(){
   if(saveTimer)return;                                    // a local save is queued
   try{
     const r=await fetch("/api/leads",{cache:"no-store"});
-    if(r.status===401){stopPolling();showLogin("Your session expired — sign in again.");return;}
+    if(r.status===401){stopPolling();showAuth("login","Your session expired — sign in again.");return;}
     if(!r.ok)return;
     const data=await r.json();
     if(Array.isArray(data)&&JSON.stringify(data)!==JSON.stringify(state.leads)){state.leads=data;cache();render();}
@@ -1024,16 +1083,27 @@ $("#boardWrap").addEventListener("click",e=>{
 
 /* ---------- init ---------- */
 (async function init(){
-  // 1) Served by the local helper (works in every browser, incl. Firefox/Safari)
+  // 1) Served over http(s) — cloud (per-user accounts) or the legacy local helper
   if(SERVED){
-    MODE="server";connected=true;
+    MODE="server";
+    let meStatus=0,meUser=null;
+    try{
+      const r=await fetch("/api/me",{cache:"no-store"});
+      meStatus=r.status;
+      if(r.ok)meUser=await r.json();
+    }catch(e){meStatus=-1;} // network error
+    if(meUser){await enterApp(meUser);return;}
+    if(meStatus===401){showAuth("login");return;}
+    // /api/me unavailable (legacy server.py helper, or server hiccup) —
+    // anonymous server mode: behave like the pre-accounts app.
+    connected=true;
     $("#filebar").style.display="flex";
     $("#fileName").textContent="Synced · cloud";
     $("#changeBtn").style.display="none";
     $("#logoutBtn").style.display="inline-block";
     try{await serverLoad();setSave("saved");}
     catch(e){
-      if(e.code===401){showLogin();return;}   // cloud: needs sign-in
+      if(e.code===401){showAuth("login");return;}   // cloud: needs sign-in
       // server unreachable mid-session — fall back to last cache
       try{const t=localStorage.getItem(LS_KEY);state.leads=t?JSON.parse(t):[];}catch(_){state.leads=[];}
       setSave("error");
