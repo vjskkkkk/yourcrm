@@ -34,6 +34,10 @@
     --nav-hover-bg:#FFFFFF;
     --won-btn-bg:#F2FBF5; --won-btn-border:#BFE6CB; --lost-btn-bg:#FCF3F2; --lost-btn-border:#EDC9C5;
     --del-hover-bg:#FCF3F2; --overlay-hover:rgba(0,0,0,.06);
+    /* sidebar + dashboard panels (layout overhaul) */
+    --sidebar-w:236px; --sidebar-bg:#FFFFFF; --sb-active-bg:#EEF1F4;
+    --panel-bg:#FFFFFF; --panel-radius:16px;
+    --chart-bar:#16202B; --chart-track:#EEF1F4; --gauge-fg:#E8730C; --gauge-track:#EEF1F4;
   }
   html[data-theme="dark"]{
     /* near-black glassmorphism palette (violet accent) */
@@ -52,6 +56,9 @@
     --banner-bg:#3A2A1A; --banner-border:#5A3D1E; --banner-fg:#F5C893;
     --prio-wash:rgba(124,107,245,.12);
     --glass-blur:blur(14px) saturate(160%);
+    --sidebar-bg:rgba(255,255,255,.03); --sb-active-bg:rgba(255,255,255,.08);
+    --panel-bg:rgba(255,255,255,.04);
+    --chart-bar:#A99BFF; --chart-track:rgba(255,255,255,.08); --gauge-fg:#7C6BF5; --gauge-track:rgba(255,255,255,.10);
     --nav-hover-bg:rgba(255,255,255,.08);
     --won-btn-bg:rgba(61,214,140,.10); --won-btn-border:rgba(61,214,140,.28); --lost-btn-bg:rgba(248,113,113,.10); --lost-btn-border:rgba(248,113,113,.28);
     --del-hover-bg:rgba(248,113,113,.12); --overlay-hover:rgba(255,255,255,.08);
@@ -66,6 +73,7 @@
   }
   html[data-theme="dark"] .topbar,
   html[data-theme="dark"] .stats,
+  html[data-theme="dark"] .sidebar,
   html[data-theme="dark"] .modal,
   html[data-theme="dark"] .card,
   html[data-theme="dark"] .todo-suggest{
@@ -83,12 +91,16 @@
     html[data-theme="dark"] .card,
     html[data-theme="dark"] .modal,
     html[data-theme="dark"] .topbar,
+    html[data-theme="dark"] .sidebar,
     html[data-theme="dark"] .stats{background:#15151C}
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
   body{background:var(--canvas);color:var(--ink);font-family:"Inter",system-ui,sans-serif;
-    -webkit-font-smoothing:antialiased;font-size:14px;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+    -webkit-font-smoothing:antialiased;font-size:14px;display:grid;grid-template-columns:var(--sidebar-w) 1fr;height:100dvh;overflow:hidden}
+  .main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+  .view{display:flex;flex-direction:column;flex:1;min-height:0}
+  .view[hidden]{display:none}
   button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
   input,select,textarea{font-family:inherit;font-size:14px}
   .mono{font-family:"JetBrains Mono",monospace}
@@ -98,6 +110,47 @@
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
     .card:hover{transform:none}
+  }
+
+  /* ---------- sidebar ---------- */
+  .sidebar{display:flex;flex-direction:column;background:var(--sidebar-bg);border-right:1px solid var(--border);overflow-y:auto;overflow-x:hidden;padding:16px 12px 12px;min-height:0}
+  .sb-brand{display:flex;flex-direction:column;gap:9px;padding:0 6px 14px;border-bottom:1px solid var(--border);margin-bottom:10px}
+  .sb-brand .brandlogo{height:40px;width:auto;align-self:flex-start}
+  .sb-brand h1{font-family:"Space Grotesk";font-size:15px;font-weight:600;margin:0;line-height:1.1;letter-spacing:-.01em}
+  .sb-brand .sub{font-size:10.5px;color:var(--faint);letter-spacing:.03em;text-transform:uppercase;font-weight:500;margin-top:2px}
+  .sb-nav{display:flex;flex-direction:column;gap:2px}
+  .sb-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;font-size:13.5px;font-weight:500;color:var(--muted);text-align:left;transition:.13s;position:relative}
+  .sb-item svg{width:16px;height:16px;flex:none}
+  .sb-item:hover{color:var(--ink);background:var(--nav-hover-bg)}
+  .sb-item[data-on="true"]{background:var(--sb-active-bg);color:var(--ink);font-weight:600}
+  .sb-badge{margin-left:auto;background:var(--accent);color:#fff;font-size:10.5px;font-weight:700;border-radius:9px;padding:1px 7px;min-width:18px;text-align:center}
+  .sb-sec{margin-top:16px;display:flex;flex-direction:column;gap:2px;min-height:0}
+  .sb-sec-head{display:flex;align-items:center;justify-content:space-between;padding:0 10px 5px;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);font-weight:600}
+  .sb-plus{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--muted);font-size:15px;line-height:1}
+  .sb-plus:hover{background:var(--nav-hover-bg);color:var(--ink)}
+  .sb-list{display:flex;flex-direction:column;gap:1px}
+  .sb-member{display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:9px}
+  .avatar{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:10.5px;font-weight:700;flex:none;letter-spacing:.02em}
+  .sb-m-info{display:flex;flex-direction:column;min-width:0}
+  .sb-m-name{font-size:12.5px;font-weight:550;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sb-m-sub{font-size:10.5px;color:var(--faint)}
+  .sb-user{margin-top:auto;display:flex;align-items:center;gap:9px;padding:10px;border-top:1px solid var(--border);margin-left:-12px;margin-right:-12px;margin-bottom:-12px;padding-left:20px;padding-right:14px}
+  .sb-user .sb-m-name{font-size:13px}
+  .sb-logout{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--muted);margin-left:auto;flex:none}
+  .sb-logout:hover{background:var(--nav-hover-bg);color:var(--lost)}
+  .sb-logout svg{width:16px;height:16px}
+  body:not([data-authed="1"]) .sb-nav,
+  body:not([data-authed="1"]) .sb-sec,
+  body:not([data-authed="1"]) .sb-user{display:none}
+  .scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.44);z-index:55}
+  .scrim.show{display:block}
+  #menuBtn{display:none}
+  @media (max-width:900px){
+    body{grid-template-columns:1fr}
+    .sidebar{position:fixed;left:0;top:0;bottom:0;width:min(280px,82vw);transform:translateX(-100%);transition:transform .2s ease;z-index:60;box-shadow:var(--shadow-lift)}
+    html[data-theme="dark"] .sidebar{background:#12121A}
+    .sidebar.open{transform:none}
+    #menuBtn{display:inline-flex}
   }
 
   /* top bar */
@@ -331,13 +384,44 @@
 (function(){try{var t=localStorage.getItem("pipeline_theme");if(t!=="light"&&t!=="dark"){t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";}document.documentElement.dataset.theme=t;}catch(e){}})();
 </script>
 
-<header class="topbar">
-  <div class="brand">
+<aside class="sidebar" id="sidebar">
+  <div class="sb-brand">
     <img class="brandlogo light" src="koochie-logo.png" alt="Koochie · Celebrating 22 years of pure excellence"/>
     <img class="brandlogo dark" src="koochie-logo-white.png" alt="" aria-hidden="true"/>
-    <div class="brand-divider"></div>
     <div><h1>Pipeline</h1><div class="sub">Sports Infra · Terralux</div></div>
   </div>
+  <nav class="sb-nav" id="sbNav" aria-label="Main">
+    <button class="sb-item" data-view="dashboard" data-on="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      Dashboard
+    </button>
+    <button class="sb-item" data-view="tasks">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      Tasks<span class="sb-badge" id="sbTaskBadge" style="display:none">0</span>
+    </button>
+  </nav>
+  <div class="sb-sec" id="sbProjSec" style="display:none">
+    <div class="sb-sec-head"><span>Projects</span><button class="sb-plus" id="projAddBtn" title="New project" aria-label="New project">+</button></div>
+    <div class="sb-list" id="sbProjects"></div>
+  </div>
+  <div class="sb-sec" id="sbMemberSec" style="display:none">
+    <div class="sb-sec-head"><span>Members</span></div>
+    <div class="sb-list" id="sbMembers"></div>
+  </div>
+  <div class="sb-user" id="sbUser">
+    <span class="avatar" id="sbUserAvatar">?</span>
+    <span class="sb-m-info"><span class="sb-m-name" id="sbUserName">—</span><span class="sb-m-sub" id="sbUserMail"></span></span>
+    <button class="sb-logout" id="logoutBtn" title="Sign out" aria-label="Sign out" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+    </button>
+  </div>
+</aside>
+<div class="scrim" id="scrim"></div>
+<div class="main">
+<header class="topbar">
+  <button class="btn btn-ghost iconbtn" id="menuBtn" title="Menu" aria-label="Open menu">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
   <nav class="filters" id="filters" aria-label="Filter by product line">
     <button class="chip" data-prod="all" data-on="true">All</button>
     <button class="chip" data-prod="Sports Infra">Sports Infra</button>
@@ -357,7 +441,6 @@
     <span class="fname" id="fileName">pipeline.json</span>
     <button class="mini" id="reloadBtn" title="Pull the latest (e.g. after editing on your phone)">Reload</button>
     <button class="mini" id="changeBtn" title="Use a different file">Change</button>
-    <button class="mini" id="logoutBtn" title="Sign out" style="display:none">Sign out</button>
   </div>
 
   <button class="btn btn-ghost iconbtn" id="themeBtn" title="Toggle dark mode" aria-label="Toggle dark mode"></button>
@@ -379,9 +462,14 @@
   <span><b>You've opened this as a plain file.</b> Your leads are saved in this browser only — no sync. To save to <span class="mono">pipeline.json</span> in Drive and sync across PCs in Firefox/Safari, run <span class="mono">server.py</span> from the same folder and open the <span class="mono">localhost</span> link it prints.</span>
 </div>
 
-<div class="stats" id="stats"></div>
-
-<main class="board-wrap" id="boardWrap"></main>
+<section class="view" id="dashView">
+  <div class="stats" id="stats"></div>
+  <main class="board-wrap" id="boardWrap"></main>
+</section>
+<section class="view" id="tasksView" hidden></section>
+<section class="view" id="settingsView" hidden></section>
+<section class="view" id="projectView" hidden></section>
+</div><!-- /.main -->
 
 <!-- save-failure toast -->
 <div class="toast" id="saveToast" role="alert" aria-live="assertive">
@@ -467,7 +555,7 @@ const LS_KEY = "pipeline_leads_cache_v1";
 const TODO_LS_KEY = "pipeline_todos_cache_v1";
 let MODE = null; // 'server' | 'fsa' | 'local'
 
-let state={leads:[],todos:[],todoFilter:null,product:"all",priorityOnly:false,search:"",ready:false,user:null,members:[]};
+let state={leads:[],todos:[],todoFilter:null,product:"all",priorityOnly:false,search:"",ready:false,user:null,members:[],view:"dashboard"};
 let editingId=null, saveTimer=null, todoSaveTimer=null, modalReturnFocus=null;
 let fileHandle=null, connected=false;
 let todoAuthor = "";
@@ -550,6 +638,7 @@ async function pollTodos(){
 function showAuth(mode,err){
   connected=false;state.user=null;stopPolling();
   document.body.dataset.authed="";
+  switchView("dashboard"); // the auth card renders inside #boardWrap
   $("#filebar").style.display="none";
   const signin=mode!=="signup";
   $("#boardWrap").innerHTML=`<div class="center"><div class="box">
@@ -591,7 +680,6 @@ async function enterApp(user){
   $("#filebar").style.display="flex";
   $("#fileName").textContent="Synced · cloud";
   $("#changeBtn").style.display="none";
-  $("#logoutBtn").style.display="inline-block";
   try{await serverLoad();setSave("saved");}
   catch(e){
     if(e.code===401){showAuth("login");return;}
@@ -599,7 +687,8 @@ async function enterApp(user){
     setSave("error");
   }
   try{await todosLoad();}catch(_){}
-  membersLoad().catch(()=>{});
+  renderSbUser();
+  membersLoad().then(renderSbMembers).catch(()=>{});
   $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
   render();updateTodoBadge();startPolling();
 }
@@ -633,7 +722,8 @@ async function logout(){try{await fetch("/api/logout",{method:"POST"});}catch(e)
 
 /* ---------- live refresh across devices ---------- */
 let pollTimer=null;
-function startPolling(){stopPolling();if(MODE!=="server")return;pollTimer=setInterval(()=>{pollRefresh();pollTodos();},8000);}
+let pollTick=0;
+function startPolling(){stopPolling();if(MODE!=="server")return;pollTick=0;pollTimer=setInterval(()=>{pollRefresh();pollTodos();if(++pollTick%8===0)membersLoad().then(renderSbMembers);},8000);}
 function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}}
 /* keep SLA colours/sizes advancing even with no other activity */
 setInterval(()=>{if(connected&&!$("#overlay").classList.contains("show"))renderBoard();},60000);
@@ -671,6 +761,7 @@ async function reloadData(){
 
 /* ---------- gate ---------- */
 function showGate(kind,name,err){
+  document.body.dataset.authed="";
   $("#filebar").style.display="none";
   let body;
   if(kind==="reconnect"){
@@ -725,10 +816,12 @@ async function reconnect(){
 }
 function afterConnect(){
   connected=true;MODE="fsa";
+  document.body.dataset.authed="1";
   $("#filebar").style.display="flex";
   $("#fileName").textContent=fileHandle.name;
   setSave("saved");
   todosLoad().catch(()=>{});   // fsa mode: todos live in localStorage cache only
+  renderSbUser();renderSbMembers();
   $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
   render();updateTodoBadge();
 }
@@ -898,7 +991,10 @@ function todoTextHTML(text){
   while(m=TAG_RE.exec(text)){out+=esc(text.slice(last,m.index));const raw=m[1],tag=normTag(raw);out+=tagChipHTML(tag)+esc(raw.slice(tag.length));last=m.index+m[0].length;}
   out+=esc(text.slice(last));return out;
 }
-function updateTodoBadge(){const b=$("#todoBadge");if(!b)return;const n=state.todos.filter(t=>!t.done).length;if(n>0){b.textContent=n;b.style.display="inline-grid";}else b.style.display="none";}
+function updateTodoBadge(){
+  const n=state.todos.filter(t=>!t.done).length;
+  [$("#todoBadge"),$("#sbTaskBadge")].forEach(b=>{if(!b)return;if(n>0){b.textContent=n;b.style.display="inline-grid";}else b.style.display="none";});
+}
 function setTodoFilter(tag){state.todoFilter=tag;renderTodos();}
 function renderTodos(){
   const list=$("#todoList");if(!list)return;
@@ -960,7 +1056,7 @@ function deleteTodo(id){
   todosSave();renderTodos();updateTodoBadge();
 }
 function jumpToLead(id){
-  closeTodos();
+  closeTodos();switchView("dashboard");
   const show=()=>{const el=document.getElementById("card-"+id);if(!el)return false;el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash");return true;};
   if(show())return;
   // the card may be hidden by an active filter — clear filters and retry
@@ -1006,7 +1102,47 @@ function selectSuggest(i){
   hideSuggest();renderTagPreview();
 }
 
+/* ---------- sidebar + views ---------- */
+function initialsOf(n){return (n||"?").trim().split(/\s+/).map(w=>w[0]||"").slice(0,2).join("").toUpperCase()||"?";}
+function hueOf(s){s=String(s||"?");let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return h;}
+function avatarHTML(name){return `<span class="avatar" style="background:hsl(${hueOf(name)} 45% 46%)">${esc(initialsOf(name))}</span>`;}
+function switchView(v){
+  state.view=v;
+  const map={dashboard:"dashView",tasks:"tasksView",settings:"settingsView",project:"projectView"};
+  const key=String(v).indexOf("project")===0?"project":v;
+  Object.keys(map).forEach(k=>{const el=document.getElementById(map[k]);if(el)el.hidden=(k!==key);});
+  document.querySelectorAll("#sbNav .sb-item").forEach(b=>b.dataset.on=String(b.dataset.view===key));
+  closeDrawer();
+}
+function renderSbMembers(){
+  const sec=$("#sbMemberSec");if(!sec)return;
+  if(MODE!=="server"||!state.user||!state.members.length){sec.style.display="none";return;}
+  sec.style.display="";
+  $("#sbMembers").innerHTML=state.members.map(m=>
+    `<div class="sb-member" title="${esc(m.email)}">${avatarHTML(m.name)}<span class="sb-m-info"><span class="sb-m-name">${esc(m.name)}</span><span class="sb-m-sub">${m.role==="admin"?"Admin":"Member"}</span></span></div>`
+  ).join("");
+}
+function renderSbUser(){
+  const av=$("#sbUserAvatar");if(!av)return;
+  const u=state.user;
+  const label=u?u.name:(MODE==="fsa"?"Local file":MODE==="local"?"This browser":"—");
+  const sub=u?u.email:(MODE==="fsa"?((fileHandle&&fileHandle.name)||"pipeline.json"):MODE==="local"?"in-browser storage":"");
+  av.style.background=`hsl(${hueOf(label)} 45% 46%)`;av.textContent=initialsOf(label);
+  $("#sbUserName").textContent=label;$("#sbUserMail").textContent=sub;
+  $("#logoutBtn").style.display=(MODE==="server"&&u)?"":"none";
+}
+function openDrawer(){$("#sidebar").classList.add("open");$("#scrim").classList.add("show");}
+function closeDrawer(){$("#sidebar").classList.remove("open");$("#scrim").classList.remove("show");}
+
 /* ---------- events ---------- */
+$("#menuBtn").addEventListener("click",openDrawer);
+$("#scrim").addEventListener("click",closeDrawer);
+$("#sbNav").addEventListener("click",e=>{
+  const b=e.target.closest(".sb-item");if(!b||!connected)return;
+  const v=b.dataset.view;
+  if(v==="tasks"){closeDrawer();openTodos();return;} // tasks live in the modal until the Tasks view lands
+  switchView(v);
+});
 $("#filters").addEventListener("click",e=>{const c=e.target.closest(".chip");if(!c)return;state.product=c.dataset.prod;[...$("#filters").children].forEach(ch=>ch.dataset.on=ch===c);render();});
 $("#prioFilter").addEventListener("click",()=>{state.priorityOnly=!state.priorityOnly;$("#prioFilter").dataset.on=state.priorityOnly;render();});
 $("#search").addEventListener("input",e=>{state.search=e.target.value.trim();render();});
@@ -1028,7 +1164,7 @@ $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeModal
 function openOverlayEl(){if($("#overlay").classList.contains("show"))return $("#overlay");if($("#todoOverlay").classList.contains("show"))return $("#todoOverlay");return null;}
 function focusables(root){return [...root.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(el=>el.offsetParent!==null);}
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){if($("#overlay").classList.contains("show"))closeModal();else if($("#todoOverlay").classList.contains("show"))closeTodos();return;}
+  if(e.key==="Escape"){if($("#overlay").classList.contains("show"))closeModal();else if($("#todoOverlay").classList.contains("show"))closeTodos();else if($("#sidebar").classList.contains("open"))closeDrawer();return;}
   if(e.key==="Tab"){
     const ov=openOverlayEl();if(!ov)return;
     const f=focusables(ov);if(!f.length)return;
@@ -1097,10 +1233,11 @@ $("#boardWrap").addEventListener("click",e=>{
     // /api/me unavailable (legacy server.py helper, or server hiccup) —
     // anonymous server mode: behave like the pre-accounts app.
     connected=true;
+    document.body.dataset.authed="1";
+    renderSbUser();
     $("#filebar").style.display="flex";
     $("#fileName").textContent="Synced · cloud";
     $("#changeBtn").style.display="none";
-    $("#logoutBtn").style.display="inline-block";
     try{await serverLoad();setSave("saved");}
     catch(e){
       if(e.code===401){showAuth("login");return;}   // cloud: needs sign-in
@@ -1130,6 +1267,8 @@ $("#boardWrap").addEventListener("click",e=>{
   }
   // 3) Opened as a file in Firefox/Safari — in-browser storage only
   MODE="local";connected=true;
+  document.body.dataset.authed="1";
+  renderSbUser();
   $("#banner").style.display="flex";
   try{const t=localStorage.getItem(LS_KEY);state.leads=t?JSON.parse(t):[];}catch(e){state.leads=[];}
   try{await todosLoad();}catch(_){}
