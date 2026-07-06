@@ -215,7 +215,15 @@
   .ip-mini .v{font-family:"Space Grotesk";font-size:14px;font-weight:600}
   .ip-mini.won .v{color:var(--won)} .ip-mini.lost .v{color:var(--lost)}
   @media (max-width:1180px){.infopanel{grid-template-columns:1fr 1fr}.ip-chart{grid-column:1/-1}}
-  @media (max-width:700px){.infopanel{grid-template-columns:1fr}}
+  /* phones: one swipeable row instead of a tall stack, so the board keeps the screen */
+  @media (max-width:700px){
+    .infopanel{display:flex;overflow-x:auto;gap:10px;padding:10px 12px 4px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+    .infopanel::-webkit-scrollbar{display:none}
+    .infopanel>.ip-card{flex:0 0 78%;max-width:330px;scroll-snap-align:start}
+    .ip-tiles{order:1} .ip-chart{order:2;grid-column:auto} .ip-gauge{order:3;flex-basis:55%}
+    .ip-big .v{font-size:19px}
+    .ip-gauge svg{width:108px}
+  }
 
   /* save-failure toast */
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(14px);z-index:80;
@@ -445,7 +453,7 @@
   ::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:8px;border:3px solid var(--canvas)} ::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-thumb-hover)}
   @media (max-width:560px){ .modal-body{grid-template-columns:1fr}
     .topbar{gap:8px;padding:9px 12px} .search{min-width:120px}
-    .infopanel{padding:10px 12px 0} .board-wrap{padding:12px 12px 22px}
+    .board-wrap{padding:12px 12px 22px}
     .todo-row-compose{flex-wrap:wrap} .todo-compose .todo-author{width:100%} .todo-suggest{left:16px;right:16px} }
   /* touch devices: hit areas reach the ~44px minimum without changing desktop density */
   @media (pointer:coarse){
