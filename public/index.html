@@ -37,6 +37,7 @@
     /* sidebar + dashboard panels (layout overhaul) */
     --sidebar-w:236px; --sidebar-bg:#FFFFFF; --sb-active-bg:#EEF1F4;
     --panel-bg:#FFFFFF; --panel-radius:16px; --col-well:rgba(255,255,255,.55);
+    --wknd:rgba(15,23,42,.045); --gantt-label:200px;
     --chart-bar:#16202B; --chart-track:#EEF1F4; --gauge-fg:#E8730C; --gauge-track:#EEF1F4;
   }
   html[data-theme="dark"]{
@@ -58,6 +59,7 @@
     --glass-blur:blur(14px) saturate(160%);
     --sidebar-bg:rgba(255,255,255,.03); --sb-active-bg:rgba(255,255,255,.08);
     --panel-bg:rgba(255,255,255,.04); --col-well:rgba(255,255,255,.025);
+    --wknd:rgba(255,255,255,.055);
     --chart-bar:#A99BFF; --chart-track:rgba(255,255,255,.08); --gauge-fg:#7C6BF5; --gauge-track:rgba(255,255,255,.10);
     --nav-hover-bg:rgba(255,255,255,.08);
     --won-btn-bg:rgba(61,214,140,.10); --won-btn-border:rgba(61,214,140,.28); --lost-btn-bg:rgba(248,113,113,.10); --lost-btn-border:rgba(248,113,113,.28);
@@ -76,6 +78,9 @@
   html[data-theme="dark"] .tasks-panel,
   html[data-theme="dark"] .proj-panel,
   html[data-theme="dark"] .settings-panel,
+  html[data-theme="dark"] .sched-panel,
+  html[data-theme="dark"] .schedform-panel,
+  html[data-theme="dark"] .gantt-panel,
   html[data-theme="dark"] .sidebar,
   html[data-theme="dark"] .modal,
   html[data-theme="dark"] .card,
@@ -98,6 +103,9 @@
     html[data-theme="dark"] .tasks-panel,
     html[data-theme="dark"] .proj-panel,
     html[data-theme="dark"] .settings-panel,
+    html[data-theme="dark"] .sched-panel,
+    html[data-theme="dark"] .schedform-panel,
+    html[data-theme="dark"] .gantt-panel,
     html[data-theme="dark"] .ip-card{background-color:#15151C}
   }
   *{box-sizing:border-box}
@@ -449,6 +457,13 @@
   .set-msg{font-size:12px;color:var(--won);min-height:16px;margin-top:8px}
   @media (max-width:780px){.settings-panel{margin:0;border-radius:0;border-left:none;border-right:none}}
 
+  /* ---------- execution schedule (hub / form / gantt panels) ---------- */
+  .sched-panel,.schedform-panel,.gantt-panel{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;margin:16px auto;background:var(--panel-bg);border:1px solid var(--border);border-radius:var(--panel-radius);box-shadow:var(--shadow);overflow:hidden}
+  .sched-panel{max-width:820px}
+  .schedform-panel{max-width:760px}
+  .gantt-panel{max-width:1240px}
+  @media (max-width:780px){.sched-panel,.schedform-panel,.gantt-panel{margin:0;border-radius:0;border-left:none;border-right:none}}
+
   ::-webkit-scrollbar{height:11px;width:11px}
   ::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:8px;border:3px solid var(--canvas)} ::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-thumb-hover)}
   @media (max-width:560px){ .modal-body{grid-template-columns:1fr}
@@ -477,6 +492,10 @@
     <button class="sb-item" data-view="dashboard" data-on="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
       Dashboard
+    </button>
+    <button class="sb-item" data-view="schedule">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18"/><path d="M7 6h9"/><path d="M7 12h13"/><path d="M7 18h6"/></svg>
+      Execution Schedule
     </button>
     <button class="sb-item" data-view="tasks">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
@@ -600,6 +619,9 @@
   </div>
 </section>
 <section class="view" id="projectView" hidden></section>
+<section class="view" id="scheduleView" hidden></section>
+<section class="view" id="ganttView" hidden></section>
+<section class="view" id="schedFormView" hidden></section>
 </div><!-- /.main -->
 
 <!-- save-failure toast -->
@@ -1448,16 +1470,24 @@ function saveProject(){
   }
 }
 
+/* ---------- execution schedule (per-lead gantt) ---------- */
+function renderScheduleHub(){
+  const el=$("#scheduleView");if(!el)return;
+  el.innerHTML=`<div class="sched-panel"><div class="tasks-head"><h2>Execution Schedule</h2><p>Project schedules with Gantt charts — coming online.</p></div></div>`;
+}
+
 /* ---------- sidebar + views ---------- */
 function initialsOf(n){return (n||"?").trim().split(/\s+/).map(w=>w[0]||"").slice(0,2).join("").toUpperCase()||"?";}
 function hueOf(s){s=String(s||"?");let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return h;}
 function avatarHTML(name){return `<span class="avatar" style="background:hsl(${hueOf(name)} 45% 46%)">${esc(initialsOf(name))}</span>`;}
 function switchView(v){
   state.view=v;
-  const map={dashboard:"dashView",tasks:"tasksView",settings:"settingsView",project:"projectView"};
-  const key=String(v).indexOf("project")===0?"project":v;
+  const map={dashboard:"dashView",tasks:"tasksView",settings:"settingsView",project:"projectView",
+             schedule:"scheduleView",gantt:"ganttView",schedform:"schedFormView"};
+  const key=String(v).split(":")[0]; // "project:x"->"project", "gantt:x"->"gantt"
   Object.keys(map).forEach(k=>{const el=document.getElementById(map[k]);if(el)el.hidden=(k!==key);});
-  document.querySelectorAll("#sbNav .sb-item").forEach(b=>b.dataset.on=String(b.dataset.view===key));
+  const navKey=(key==="gantt"||key==="schedform")?"schedule":key; // schedule nav item lit for hub+gantt+form
+  document.querySelectorAll("#sbNav .sb-item").forEach(b=>b.dataset.on=String(b.dataset.view===navKey));
   document.querySelectorAll("#sbProjects .sb-proj").forEach(b=>b.dataset.on=String(key==="project"&&b.dataset.proj===currentProjId));
   closeDrawer();
 }
@@ -1491,6 +1521,7 @@ $("#sbNav").addEventListener("click",e=>{
   const v=b.dataset.view;
   if(v==="tasks"){openTodos();return;}
   if(v==="settings")renderSettings();
+  if(v==="schedule")renderScheduleHub();
   switchView(v);
 });
 $("#sbProjects").addEventListener("click",e=>{const b=e.target.closest("[data-proj]");if(b&&connected)openProject(b.dataset.proj);});
