@@ -74,6 +74,7 @@
   html[data-theme="dark"] .topbar,
   html[data-theme="dark"] .ip-card,
   html[data-theme="dark"] .tasks-panel,
+  html[data-theme="dark"] .proj-panel,
   html[data-theme="dark"] .sidebar,
   html[data-theme="dark"] .modal,
   html[data-theme="dark"] .card,
@@ -94,6 +95,7 @@
     html[data-theme="dark"] .topbar,
     html[data-theme="dark"] .sidebar,
     html[data-theme="dark"] .tasks-panel,
+    html[data-theme="dark"] .proj-panel,
     html[data-theme="dark"] .ip-card{background:#15151C}
   }
   *{box-sizing:border-box}
@@ -386,6 +388,39 @@
   @keyframes cardflash{0%{box-shadow:0 0 0 3px var(--accent),var(--shadow-lift)}100%{box-shadow:var(--shadow)}}
   .card.flash{animation:cardflash 1.8s ease-out}
 
+  /* ---------- projects ---------- */
+  .sb-proj .proj-dot{width:8px;height:8px;border-radius:3px;flex:none}
+  .sb-proj-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+  .sb-badge-muted{background:var(--sb-active-bg);color:var(--muted);border:1px solid var(--border)}
+  .sb-empty{font-size:11.5px;color:var(--faint);padding:4px 10px;line-height:1.5}
+  .proj-panel{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:820px;margin:16px auto;background:var(--panel-bg);border:1px solid var(--border);border-radius:var(--panel-radius);box-shadow:var(--shadow);overflow:hidden}
+  .proj-head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+  .proj-title{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+  .proj-title h2{font-family:"Space Grotesk";font-size:18px;margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .proj-type{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--pt);border:1px solid var(--pt);border-radius:999px;padding:3px 9px;flex:none}
+  .proj-acts{display:flex;gap:8px}
+  .proj-del{color:var(--lost)}
+  .proj-body{flex:1;overflow-y:auto;padding:16px 20px 20px;display:flex;flex-direction:column;gap:16px}
+  .proj-progress-top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px}
+  .proj-bar{height:8px;border-radius:5px;background:var(--meter-track);overflow:hidden}
+  .proj-bar span{display:block;height:100%;border-radius:5px;background:var(--accent);transition:width .3s}
+  .proj-strategy{margin:0;font-size:13.5px;line-height:1.6;color:var(--ink);white-space:pre-wrap}
+  .proj-parts{display:flex;flex-wrap:wrap;gap:8px}
+  .proj-part{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:550;background:var(--sb-active-bg);border:1px solid var(--border);border-radius:999px;padding:4px 11px 4px 5px}
+  .proj-nopart{font-size:12px;color:var(--faint)}
+  .ms-row{display:flex;align-items:flex-start;gap:11px;padding:10px 6px;border-radius:9px}
+  .ms-row:hover{background:var(--canvas)}
+  .ms-row:not(:last-child){border-bottom:1px solid var(--border)}
+  .ms-row.done .ms-text{text-decoration:line-through;color:var(--faint)}
+  .ms-main{flex:1;min-width:0}
+  .ms-text{font-size:13.5px;line-height:1.45}
+  .ms-meta{font-size:11px;color:var(--faint);margin-top:3px}
+  .ms-add{display:flex;gap:8px;margin-top:10px}
+  .ms-add input{flex:1;border:1px solid var(--border);border-radius:8px;padding:9px 11px;background:var(--surface);color:var(--ink);outline:none}
+  .ms-add input:focus{border-color:var(--accent)}
+  .proj-foot{font-size:11px;color:var(--faint)}
+  @media (max-width:780px){.proj-panel{margin:0;border-radius:0;border-left:none;border-right:none}}
+
   ::-webkit-scrollbar{height:11px;width:11px}
   ::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:8px;border:3px solid var(--canvas)} ::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-thumb-hover)}
   @media (max-width:560px){ .modal-body{grid-template-columns:1fr} .stat{min-width:96px;padding:10px 14px}
@@ -543,6 +578,27 @@
   </div>
 </div>
 
+<!-- Project modal -->
+<div class="overlay" id="projOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="projModalTitle">
+    <div class="modal-head">
+      <h3 id="projModalTitle">New project</h3>
+      <button class="x" id="projClose" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field full"><label for="p_name">Project name *</label><input id="p_name" type="text" placeholder="e.g. Q3 Sports Infra push"/></div>
+      <div class="field"><label for="p_type">Strategy type</label><select id="p_type"><option value="revenue">Revenue</option><option value="sales">Sales</option><option value="marketing">Marketing</option><option value="relationship">Relationship</option></select></div>
+      <div class="field"><label for="p_participants">Participants</label><input id="p_participants" type="text" placeholder="Names, comma-separated" autocomplete="off"/></div>
+      <div class="field full"><label for="p_strategy">Strategy / description</label><textarea id="p_strategy" placeholder="What are we trying to achieve, and how?"></textarea></div>
+      <div class="err" id="projErr" role="alert">Project name is required.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="projCancel">Cancel</button>
+      <button class="btn btn-primary" id="projSave">Save</button>
+    </div>
+  </div>
+</div>
+
 
 <script>
 const STAGES=[
@@ -568,7 +624,7 @@ const LS_KEY = "pipeline_leads_cache_v1";
 const TODO_LS_KEY = "pipeline_todos_cache_v1";
 let MODE = null; // 'server' | 'fsa' | 'local'
 
-let state={leads:[],todos:[],todoFilter:null,product:"all",priorityOnly:false,search:"",ready:false,user:null,members:[],view:"dashboard"};
+let state={leads:[],todos:[],todoFilter:null,product:"all",priorityOnly:false,search:"",ready:false,user:null,members:[],projects:[],view:"dashboard"};
 let editingId=null, saveTimer=null, todoSaveTimer=null, modalReturnFocus=null;
 let fileHandle=null, connected=false;
 let todoAuthor = "";
@@ -701,7 +757,8 @@ async function enterApp(user){
     setSave("error");
   }
   try{await todosLoad();}catch(_){}
-  renderSbUser();
+  try{await projectsLoad();}catch(_){}
+  renderSbUser();renderSbProjects();
   membersLoad().then(renderSbMembers).catch(()=>{});
   $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
   render();updateTodoBadge();startPolling();
@@ -737,7 +794,7 @@ async function logout(){try{await fetch("/api/logout",{method:"POST"});}catch(e)
 /* ---------- live refresh across devices ---------- */
 let pollTimer=null;
 let pollTick=0;
-function startPolling(){stopPolling();if(MODE!=="server")return;pollTick=0;pollTimer=setInterval(()=>{pollRefresh();pollTodos();if(++pollTick%8===0)membersLoad().then(renderSbMembers);},8000);}
+function startPolling(){stopPolling();if(MODE!=="server")return;pollTick=0;pollTimer=setInterval(()=>{pollRefresh();pollTodos();pollProjects();if(++pollTick%8===0)membersLoad().then(renderSbMembers);},8000);}
 function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}}
 /* keep SLA colours/sizes advancing even with no other activity */
 setInterval(()=>{if(connected&&!$("#overlay").classList.contains("show"))renderBoard();},60000);
@@ -835,6 +892,7 @@ function afterConnect(){
   $("#fileName").textContent=fileHandle.name;
   setSave("saved");
   todosLoad().catch(()=>{});   // fsa mode: todos live in localStorage cache only
+  projectsLoad().then(renderSbProjects).catch(()=>{});
   renderSbUser();renderSbMembers();
   $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
   render();updateTodoBadge();
@@ -1163,6 +1221,170 @@ function selectSuggest(i){
   hideSuggest();renderTagPreview();
 }
 
+/* ---------- projects (team strategies with milestone checklists) ---------- */
+const PROJ_LS_KEY="pipeline_projects_cache_v1";
+const PROJECT_TYPES={revenue:{label:"Revenue",v:"--g-approval"},sales:{label:"Sales",v:"--g-design"},marketing:{label:"Marketing",v:"--g-client"},relationship:{label:"Relationship",v:"--g-intake"}};
+let projSaveTimer=null,editingProjId=null,currentProjId=null;
+function projCache(){try{localStorage.setItem(PROJ_LS_KEY,JSON.stringify(state.projects));}catch(e){}}
+async function projectsLoad(){
+  if(MODE==="server"){
+    try{const r=await fetch("/api/projects",{cache:"no-store"});if(r.status===401){const e=new Error("auth");e.code=401;throw e;}if(!r.ok)throw new Error("HTTP "+r.status);const d=await r.json();state.projects=Array.isArray(d)?d:[];projCache();return;}
+    catch(e){if(e.code===401)throw e; /* server hiccup — fall back to cache below */}
+  }
+  try{const t=localStorage.getItem(PROJ_LS_KEY);state.projects=t?JSON.parse(t):[];}catch(_){state.projects=[];}
+  if(!Array.isArray(state.projects))state.projects=[];
+}
+function projectsSave(){
+  projCache();
+  if(MODE==="server"){
+    clearTimeout(projSaveTimer);
+    projSaveTimer=setTimeout(async()=>{try{const r=await fetch("/api/projects",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(state.projects,null,2)});if(r.status===401){stopPolling();showAuth("login","Your session expired — sign in again.");return;}}catch(e){console.error(e);}finally{projSaveTimer=null;}},250);
+  }
+}
+async function pollProjects(){
+  if(MODE!=="server"||!connected)return;
+  if(projSaveTimer)return;                                  // our own save is queued
+  const pv=$("#projectView");
+  const editing=($("#projOverlay")&&$("#projOverlay").classList.contains("show"))||
+    (pv&&!pv.hidden&&document.activeElement&&pv.contains(document.activeElement)&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+  if(editing)return;                                        // don't yank data mid-edit
+  try{
+    const r=await fetch("/api/projects",{cache:"no-store"});
+    if(!r.ok)return;
+    const d=await r.json();
+    if(Array.isArray(d)&&JSON.stringify(d)!==JSON.stringify(state.projects)){
+      state.projects=d;projCache();renderSbProjects();
+      if(pv&&!pv.hidden&&currentProjId)renderProjectView(currentProjId);
+    }
+  }catch(e){}
+}
+function projProgress(p){const ms=p.milestones||[],t=ms.length,d=ms.filter(m=>m.done).length;return{d,t,pct:t?Math.round(d/t*100):0};}
+function touchProj(p){p.updatedAt=new Date().toISOString();}
+function renderSbProjects(){
+  const sec=$("#sbProjSec");if(!sec)return;
+  if(!connected){sec.style.display="none";return;}
+  sec.style.display="";
+  const inProj=!$("#projectView").hidden;
+  const list=$("#sbProjects");
+  if(!state.projects.length){list.innerHTML='<div class="sb-empty">No projects yet — click + to add a strategy.</div>';return;}
+  list.innerHTML=state.projects.map(p=>{
+    const open=(p.milestones||[]).filter(m=>!m.done).length;
+    const t=PROJECT_TYPES[p.type]||PROJECT_TYPES.revenue;
+    return `<button class="sb-item sb-proj" data-proj="${esc(p.id)}" data-on="${String(inProj&&currentProjId===p.id)}" title="${esc(t.label)} strategy"><span class="proj-dot" style="background:var(${t.v})"></span><span class="sb-proj-name">${esc(p.name)}</span>${open?`<span class="sb-badge sb-badge-muted">${open}</span>`:""}</button>`;
+  }).join("");
+}
+function openProject(id){
+  currentProjId=id;
+  renderProjectView(id);
+  switchView("project:"+id);
+  renderSbProjects();
+}
+function renderProjectView(id){
+  const el=$("#projectView");if(!el)return;
+  const p=state.projects.find(x=>x.id===id);
+  if(!p){el.innerHTML='<div class="center"><div class="box"><h2>Project not found</h2><p>It may have been deleted by a teammate.</p><div class="acts"><button class="btn btn-primary" id="projBack">Back to board</button></div></div></div>';const b=$("#projBack");if(b)b.onclick=()=>switchView("dashboard");return;}
+  const t=PROJECT_TYPES[p.type]||PROJECT_TYPES.revenue;
+  const pr=projProgress(p);
+  const parts=(p.participants||[]).map(n=>`<span class="proj-part">${avatarHTML(n)}${esc(n)}</span>`).join("")||'<span class="proj-nopart">No participants yet — edit the project to add names.</span>';
+  const miles=(p.milestones||[]).map(m=>`
+    <div class="ms-row ${m.done?"done":""}">
+      <input type="checkbox" class="todo-check" data-ms="check" data-id="${esc(m.id)}" ${m.done?"checked":""} aria-label="Toggle milestone"/>
+      <div class="ms-main"><div class="ms-text">${esc(m.text)}</div>${m.done&&m.doneBy?`<div class="ms-meta">done by ${esc(m.doneBy)} · ${ago(m.doneAt)}</div>`:""}</div>
+      <button class="todo-del" data-ms="del" data-id="${esc(m.id)}" title="Delete milestone" aria-label="Delete milestone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>`).join("")||'<div class="todo-empty">No milestones yet — add the first step below.</div>';
+  el.innerHTML=`
+  <div class="proj-panel">
+    <div class="proj-head">
+      <button class="btn btn-ghost" id="projBack">← Board</button>
+      <div class="proj-title"><h2>${esc(p.name)}</h2><span class="proj-type" style="--pt:var(${t.v})">${t.label}</span></div>
+      <div class="proj-acts">
+        <button class="btn btn-ghost" id="projEdit">Edit</button>
+        <button class="btn btn-ghost proj-del" id="projDelete">Delete</button>
+      </div>
+    </div>
+    <div class="proj-body">
+      <div class="proj-progress">
+        <div class="proj-progress-top"><span>${pr.d} of ${pr.t} milestone${pr.t===1?"":"s"} done</span><b>${pr.pct}%</b></div>
+        <div class="proj-bar"><span style="width:${pr.pct}%"></span></div>
+      </div>
+      ${p.strategy?`<div class="proj-sec"><div class="ip-title">Strategy</div><p class="proj-strategy">${esc(p.strategy)}</p></div>`:""}
+      <div class="proj-sec"><div class="ip-title">Participants</div><div class="proj-parts">${parts}</div></div>
+      <div class="proj-sec"><div class="ip-title">Milestones</div><div class="ms-list" id="msList">${miles}</div>
+        <div class="ms-add"><input id="msText" type="text" placeholder="Add a milestone…" autocomplete="off"/><button class="btn btn-primary" id="msAddBtn">Add</button></div>
+      </div>
+      <div class="proj-foot">Created ${ago(p.createdAt)}${p.createdBy?` by ${esc(p.createdBy)}`:""} · updated ${ago(p.updatedAt)}</div>
+    </div>
+  </div>`;
+  $("#projBack").onclick=()=>switchView("dashboard");
+  $("#projEdit").onclick=()=>openProjModal(p.id);
+  $("#projDelete").onclick=()=>deleteProject(p.id);
+  $("#msAddBtn").onclick=()=>addMilestone(p.id);
+  $("#msText").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addMilestone(p.id);}};
+  $("#msList").onclick=e=>{const d=e.target.closest('[data-ms="del"]');if(d)deleteMilestone(p.id,d.dataset.id);};
+  $("#msList").onchange=e=>{const c=e.target.closest('[data-ms="check"]');if(c)toggleMilestone(p.id,c.dataset.id);};
+}
+function addMilestone(id){
+  const p=state.projects.find(x=>x.id===id);if(!p)return;
+  const inp=$("#msText"),text=inp?inp.value.trim():"";if(!text){if(inp)inp.focus();return;}
+  (p.milestones=p.milestones||[]).push({id:uid(),text,done:false,doneBy:null,doneAt:null});
+  touchProj(p);projectsSave();renderProjectView(id);renderSbProjects();
+  setTimeout(()=>{const i=$("#msText");if(i)i.focus();},20);
+}
+function toggleMilestone(pid,mid){
+  const p=state.projects.find(x=>x.id===pid);if(!p)return;
+  const m=(p.milestones||[]).find(x=>x.id===mid);if(!m)return;
+  m.done=!m.done;
+  m.doneBy=m.done?((state.user&&state.user.name)||todoAuthor||null):null;
+  m.doneAt=m.done?new Date().toISOString():null;
+  touchProj(p);projectsSave();renderProjectView(pid);renderSbProjects();
+}
+function deleteMilestone(pid,mid){
+  const p=state.projects.find(x=>x.id===pid);if(!p)return;
+  p.milestones=(p.milestones||[]).filter(x=>x.id!==mid);
+  touchProj(p);projectsSave();renderProjectView(pid);renderSbProjects();
+}
+function deleteProject(id){
+  const p=state.projects.find(x=>x.id===id);if(!p)return;
+  if(!confirm(`Delete project "${p.name}" and its milestones?`))return;
+  state.projects=state.projects.filter(x=>x.id!==id);
+  if(currentProjId===id)currentProjId=null;
+  projectsSave();renderSbProjects();switchView("dashboard");
+}
+function openProjModal(id){
+  editingProjId=id||null;
+  const p=id?state.projects.find(x=>x.id===id):null;
+  $("#projModalTitle").textContent=p?"Edit project":"New project";
+  $("#p_name").value=p?p.name:"";
+  $("#p_type").value=p?(p.type||"revenue"):"revenue";
+  $("#p_participants").value=p?(p.participants||[]).join(", "):"";
+  $("#p_strategy").value=p?(p.strategy||""):"";
+  $("#projErr").style.display="none";
+  $("#projOverlay").classList.add("show");
+  setTimeout(()=>$("#p_name").focus(),30);
+}
+function closeProjModal(){$("#projOverlay").classList.remove("show");editingProjId=null;}
+function saveProject(){
+  const name=$("#p_name").value.trim();
+  if(!name){$("#projErr").style.display="block";$("#p_name").focus();return;}
+  const parts=$("#p_participants").value.split(",").map(s=>s.trim()).filter(Boolean);
+  const now=new Date().toISOString();
+  if(editingProjId){
+    const p=state.projects.find(x=>x.id===editingProjId);
+    if(p){
+      p.name=name;p.type=$("#p_type").value;p.participants=parts;p.strategy=$("#p_strategy").value.trim();p.updatedAt=now;
+      projectsSave();renderSbProjects();
+      if(currentProjId===p.id&&!$("#projectView").hidden)renderProjectView(p.id);
+    }
+    closeProjModal();
+  }else{
+    const p={id:uid(),name,type:$("#p_type").value,strategy:$("#p_strategy").value.trim(),participants:parts,milestones:[],createdAt:now,createdBy:(state.user&&state.user.name)||todoAuthor||null,updatedAt:now};
+    state.projects.push(p);
+    projectsSave();
+    closeProjModal();
+    openProject(p.id);
+  }
+}
+
 /* ---------- sidebar + views ---------- */
 function initialsOf(n){return (n||"?").trim().split(/\s+/).map(w=>w[0]||"").slice(0,2).join("").toUpperCase()||"?";}
 function hueOf(s){s=String(s||"?");let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return h;}
@@ -1173,6 +1395,7 @@ function switchView(v){
   const key=String(v).indexOf("project")===0?"project":v;
   Object.keys(map).forEach(k=>{const el=document.getElementById(map[k]);if(el)el.hidden=(k!==key);});
   document.querySelectorAll("#sbNav .sb-item").forEach(b=>b.dataset.on=String(b.dataset.view===key));
+  document.querySelectorAll("#sbProjects .sb-proj").forEach(b=>b.dataset.on=String(key==="project"&&b.dataset.proj===currentProjId));
   closeDrawer();
 }
 function renderSbMembers(){
@@ -1201,9 +1424,15 @@ $("#scrim").addEventListener("click",closeDrawer);
 $("#sbNav").addEventListener("click",e=>{
   const b=e.target.closest(".sb-item");if(!b||!connected)return;
   const v=b.dataset.view;
-  if(v==="tasks"){closeDrawer();openTodos();return;} // tasks live in the modal until the Tasks view lands
+  if(v==="tasks"){openTodos();return;}
   switchView(v);
 });
+$("#sbProjects").addEventListener("click",e=>{const b=e.target.closest("[data-proj]");if(b&&connected)openProject(b.dataset.proj);});
+$("#projAddBtn").addEventListener("click",()=>{if(!connected)return;openProjModal();});
+$("#projClose").addEventListener("click",closeProjModal);
+$("#projCancel").addEventListener("click",closeProjModal);
+$("#projSave").addEventListener("click",saveProject);
+$("#projOverlay").addEventListener("click",e=>{if(e.target.id==="projOverlay")closeProjModal();});
 $("#filters").addEventListener("click",e=>{const c=e.target.closest(".chip");if(!c)return;state.product=c.dataset.prod;[...$("#filters").children].forEach(ch=>ch.dataset.on=ch===c);render();});
 $("#prioFilter").addEventListener("click",()=>{state.priorityOnly=!state.priorityOnly;$("#prioFilter").dataset.on=state.priorityOnly;render();});
 $("#search").addEventListener("input",e=>{state.search=e.target.value.trim();render();});
@@ -1222,10 +1451,10 @@ $("#saveBtn").addEventListener("click",saveLead);
 $("#deleteBtn").addEventListener("click",deleteLead);
 $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeModal();});
 /* keep Tab focus inside an open modal, and Escape to close */
-function openOverlayEl(){if($("#overlay").classList.contains("show"))return $("#overlay");return null;}
+function openOverlayEl(){if($("#overlay").classList.contains("show"))return $("#overlay");if($("#projOverlay").classList.contains("show"))return $("#projOverlay");return null;}
 function focusables(root){return [...root.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(el=>el.offsetParent!==null);}
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){if($("#overlay").classList.contains("show"))closeModal();else if($("#sidebar").classList.contains("open"))closeDrawer();return;}
+  if(e.key==="Escape"){if($("#overlay").classList.contains("show"))closeModal();else if($("#projOverlay").classList.contains("show"))closeProjModal();else if($("#sidebar").classList.contains("open"))closeDrawer();return;}
   if(e.key==="Tab"){
     const ov=openOverlayEl();if(!ov)return;
     const f=focusables(ov);if(!f.length)return;
@@ -1304,6 +1533,8 @@ $("#boardWrap").addEventListener("click",e=>{
       setSave("error");
     }
     try{await todosLoad();}catch(_){}
+    try{await projectsLoad();}catch(_){}
+    renderSbProjects();
     $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
     render();updateTodoBadge();startPolling();
     return;
@@ -1330,6 +1561,8 @@ $("#boardWrap").addEventListener("click",e=>{
   $("#banner").style.display="flex";
   try{const t=localStorage.getItem(LS_KEY);state.leads=t?JSON.parse(t):[];}catch(e){state.leads=[];}
   try{await todosLoad();}catch(_){}
+  try{await projectsLoad();}catch(_){}
+  renderSbProjects();
   $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
   render();updateTodoBadge();
 })();
