@@ -2,3 +2,5 @@
 node_modules/
 .dev.vars
 pipeline.json
+# vendored Claude design-skill toolkits — not app code
+.claude/
