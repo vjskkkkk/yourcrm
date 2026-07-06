@@ -98,7 +98,7 @@
     html[data-theme="dark"] .tasks-panel,
     html[data-theme="dark"] .proj-panel,
     html[data-theme="dark"] .settings-panel,
-    html[data-theme="dark"] .ip-card{background:#15151C}
+    html[data-theme="dark"] .ip-card{background-color:#15151C}
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
@@ -120,8 +120,17 @@
 
   /* ---------- sidebar ---------- */
   .sidebar{display:flex;flex-direction:column;background:var(--sidebar-bg);border-right:1px solid var(--border);overflow-y:auto;overflow-x:hidden;padding:16px 12px 12px;min-height:0}
-  .sb-brand{display:flex;flex-direction:column;gap:9px;padding:0 6px 14px;border-bottom:1px solid var(--border);margin-bottom:10px}
-  .sb-brand .brandlogo{height:40px;width:auto;align-self:flex-start}
+  /* Koochie brand colours as barely-visible diagonal bands — sidebar only */
+  .sidebar{background-image:linear-gradient(168deg,
+    rgba(124,77,170,.055) 0 20%, rgba(235,90,40,.05) 20% 40%,
+    rgba(247,170,0,.045) 40% 60%, rgba(140,198,62,.05) 60% 80%,
+    rgba(124,77,170,.04) 80% 100%)}
+  html[data-theme="dark"] .sidebar{background-image:linear-gradient(168deg,
+    rgba(158,110,212,.09) 0 20%, rgba(242,110,58,.075) 20% 40%,
+    rgba(250,182,24,.07) 40% 60%, rgba(152,206,72,.075) 60% 80%,
+    rgba(158,110,212,.055) 80% 100%)}
+  .sb-brand{display:flex;flex-direction:column;gap:10px;padding:0 6px 14px;border-bottom:1px solid var(--border);margin-bottom:10px}
+  .sb-brand .brandlogo{height:64px;width:auto;max-width:100%;object-fit:contain;align-self:flex-start}
   .sb-brand h1{font-family:"Space Grotesk";font-size:15px;font-weight:600;margin:0;line-height:1.1;letter-spacing:-.01em}
   .sb-brand .sub{font-size:10.5px;color:var(--faint);letter-spacing:.03em;text-transform:uppercase;font-weight:500;margin-top:2px}
   .sb-nav{display:flex;flex-direction:column;gap:2px}
@@ -154,7 +163,7 @@
   @media (max-width:900px){
     body{grid-template-columns:1fr}
     .sidebar{position:fixed;left:0;top:0;bottom:0;width:min(280px,82vw);transform:translateX(-100%);transition:transform .2s ease;z-index:60;box-shadow:var(--shadow-lift)}
-    html[data-theme="dark"] .sidebar{background:#12121A}
+    html[data-theme="dark"] .sidebar{background-color:#12121A}
     .sidebar.open{transform:none}
     #menuBtn{display:inline-flex}
   }
