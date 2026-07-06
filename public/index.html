@@ -73,6 +73,7 @@
   }
   html[data-theme="dark"] .topbar,
   html[data-theme="dark"] .ip-card,
+  html[data-theme="dark"] .tasks-panel,
   html[data-theme="dark"] .sidebar,
   html[data-theme="dark"] .modal,
   html[data-theme="dark"] .card,
@@ -92,6 +93,7 @@
     html[data-theme="dark"] .modal,
     html[data-theme="dark"] .topbar,
     html[data-theme="dark"] .sidebar,
+    html[data-theme="dark"] .tasks-panel,
     html[data-theme="dark"] .ip-card{background:#15151C}
   }
   *{box-sizing:border-box}
@@ -336,10 +338,13 @@
   .del{color:var(--lost);font-size:12.5px;font-weight:500;padding:8px 10px;border-radius:7px;margin-right:auto} .del:hover{background:var(--del-hover-bg)}
   .err{grid-column:1/-1;color:var(--lost);font-size:12px;margin-top:-4px;display:none}
 
-  /* ---------- to-do list ---------- */
-  #todoBtn{position:relative}
+  /* ---------- tasks view (shared to-do list) ---------- */
   .todo-badge{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:10.5px;font-weight:700;font-family:"JetBrains Mono";line-height:1;margin-left:1px}
-  .todo-modal{max-width:560px;display:flex;flex-direction:column;max-height:calc(100dvh - 80px)}
+  .tasks-panel{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:740px;margin:16px auto;background:var(--panel-bg);border:1px solid var(--border);border-radius:var(--panel-radius);box-shadow:var(--shadow);overflow:hidden}
+  .tasks-head{padding:16px 20px 12px;border-bottom:1px solid var(--border)}
+  .tasks-head h2{font-family:"Space Grotesk";font-size:17px;margin:0;font-weight:600}
+  .tasks-head p{margin:4px 0 0;font-size:12px;color:var(--faint)}
+  @media (max-width:780px){.tasks-panel{margin:0;border-radius:0;border-left:none;border-right:none}}
   .todo-filterbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--border);font-size:12px;color:var(--muted)}
   .todo-filter-pill{display:inline-flex;align-items:center;gap:6px;background:var(--prio-wash);border:1px solid var(--accent);color:var(--accent-deep);border-radius:999px;padding:4px 6px 4px 11px;font-weight:600;font-size:12px}
   .todo-filter-pill button{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;color:var(--accent-deep)}
@@ -457,9 +462,6 @@
   </div>
 
   <button class="btn btn-ghost iconbtn" id="themeBtn" title="Toggle dark mode" aria-label="Toggle dark mode"></button>
-  <button class="btn btn-ghost" id="todoBtn" title="Shared team to-do list">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>To-Do<span class="todo-badge" id="todoBadge" style="display:none">0</span>
-  </button>
   <button class="btn btn-ghost" id="importBtn" title="Import from a JSON or CSV backup">Import</button>
   <button class="btn btn-ghost" id="exportBtn" title="Download a backup">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>Export
@@ -479,7 +481,26 @@
   <section class="infopanel" id="infoPanel" aria-label="Pipeline overview"></section>
   <main class="board-wrap" id="boardWrap"></main>
 </section>
-<section class="view" id="tasksView" hidden></section>
+<section class="view" id="tasksView" hidden>
+  <div class="tasks-panel">
+    <div class="tasks-head">
+      <h2>Tasks</h2>
+      <p>Shared with the whole team — tag a person, project or client with <b>@</b>.</p>
+    </div>
+    <div class="todo-filterbar" id="todoFilterBar" style="display:none"></div>
+    <div class="todo-list" id="todoList"></div>
+    <div class="todo-compose">
+      <div class="todo-suggest" id="todoSuggest" style="display:none"></div>
+      <div class="todo-tagprev" id="todoTagPrev" style="display:none"></div>
+      <div class="todo-row-compose">
+        <input id="todoAuthorInput" class="todo-author" type="text" placeholder="Your name" autocomplete="off"/>
+        <input id="todoText" class="todo-text" type="text" placeholder="Add a task…  use @ to tag a person, project or client" autocomplete="off"/>
+        <button class="btn btn-primary" id="todoAddBtn">Add</button>
+      </div>
+      <div class="todo-hint">Tip: type <b>@</b> then a name (up to the next space) to tag someone or a client. Tagged clients link to their card.</div>
+    </div>
+  </div>
+</section>
 <section class="view" id="settingsView" hidden></section>
 <section class="view" id="projectView" hidden></section>
 </div><!-- /.main -->
@@ -522,27 +543,6 @@
   </div>
 </div>
 
-<!-- To-Do modal -->
-<div class="overlay" id="todoOverlay">
-  <div class="modal todo-modal" role="dialog" aria-modal="true" aria-labelledby="todoModalTitle">
-    <div class="modal-head">
-      <h3 id="todoModalTitle">Team to-do</h3>
-      <button class="x" id="closeTodo" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </div>
-    <div class="todo-filterbar" id="todoFilterBar" style="display:none"></div>
-    <div class="todo-list" id="todoList"></div>
-    <div class="todo-compose">
-      <div class="todo-suggest" id="todoSuggest" style="display:none"></div>
-      <div class="todo-tagprev" id="todoTagPrev" style="display:none"></div>
-      <div class="todo-row-compose">
-        <input id="todoAuthorInput" class="todo-author" type="text" placeholder="Your name" autocomplete="off"/>
-        <input id="todoText" class="todo-text" type="text" placeholder="Add a task…  use @ to tag a person, project or client" autocomplete="off"/>
-        <button class="btn btn-primary" id="todoAddBtn">Add</button>
-      </div>
-      <div class="todo-hint">Tip: type <b>@</b> then a name (up to the next space) to tag someone or a client. Tagged clients link to their card.</div>
-    </div>
-  </div>
-</div>
 
 <script>
 const STAGES=[
@@ -636,14 +636,15 @@ function todosSave(){
 async function pollTodos(){
   if(MODE!=="server"||!connected)return;
   if(todoSaveTimer)return;                                  // our own save is queued
-  const composing=$("#todoOverlay")&&$("#todoOverlay").classList.contains("show")&&
+  const tasksVisible=$("#tasksView")&&!$("#tasksView").hidden;
+  const composing=tasksVisible&&
     ((document.activeElement&&(document.activeElement.id==="todoText"||document.activeElement.id==="todoAuthorInput"))||($("#todoText")&&$("#todoText").value.trim()));
   if(composing)return;                                      // don't yank the list mid-compose
   try{
     const r=await fetch("/api/todos",{cache:"no-store"});
     if(!r.ok)return;
     const d=await r.json();
-    if(Array.isArray(d)&&JSON.stringify(d)!==JSON.stringify(state.todos)){state.todos=d;todoCache();updateTodoBadge();if($("#todoOverlay")&&$("#todoOverlay").classList.contains("show"))renderTodos();}
+    if(Array.isArray(d)&&JSON.stringify(d)!==JSON.stringify(state.todos)){state.todos=d;todoCache();updateTodoBadge();if(tasksVisible)renderTodos();}
   }catch(e){}
 }
 
@@ -1085,14 +1086,14 @@ function renderTagPreview(){
 }
 function openTodos(){
   if(!connected)return;
-  modalReturnFocus=document.activeElement;
-  $("#todoAuthorInput").value=todoAuthor;
+  const me=(state.user&&state.user.name)||todoAuthor;
+  $("#todoAuthorInput").value=me;
   $("#todoText").value="";hideSuggest();renderTagPreview();renderTodos();
-  $("#todoOverlay").classList.add("show");
-  setTimeout(()=>{const el=todoAuthor?$("#todoText"):$("#todoAuthorInput");if(el)el.focus();},30);
+  switchView("tasks");
+  setTimeout(()=>{const el=me?$("#todoText"):$("#todoAuthorInput");if(el)el.focus();},30);
   if(MODE==="server")todosLoad().then(()=>{renderTodos();updateTodoBadge();}).catch(()=>{});
 }
-function closeTodos(){$("#todoOverlay").classList.remove("show");hideSuggest();if(modalReturnFocus&&modalReturnFocus.focus){modalReturnFocus.focus();}modalReturnFocus=null;}
+function closeTodos(){hideSuggest();switchView("dashboard");}
 function addTodo(){
   const text=$("#todoText").value.trim(),author=$("#todoAuthorInput").value.trim();
   if(!text){$("#todoText").focus();return;}
@@ -1116,7 +1117,7 @@ function deleteTodo(id){
   todosSave();renderTodos();updateTodoBadge();
 }
 function jumpToLead(id){
-  closeTodos();switchView("dashboard");
+  closeTodos(); // hides suggest + returns to the dashboard view
   const show=()=>{const el=document.getElementById("card-"+id);if(!el)return false;el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash");return true;};
   if(show())return;
   // the card may be hidden by an active filter — clear filters and retry
@@ -1221,10 +1222,10 @@ $("#saveBtn").addEventListener("click",saveLead);
 $("#deleteBtn").addEventListener("click",deleteLead);
 $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeModal();});
 /* keep Tab focus inside an open modal, and Escape to close */
-function openOverlayEl(){if($("#overlay").classList.contains("show"))return $("#overlay");if($("#todoOverlay").classList.contains("show"))return $("#todoOverlay");return null;}
+function openOverlayEl(){if($("#overlay").classList.contains("show"))return $("#overlay");return null;}
 function focusables(root){return [...root.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(el=>el.offsetParent!==null);}
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){if($("#overlay").classList.contains("show"))closeModal();else if($("#todoOverlay").classList.contains("show"))closeTodos();else if($("#sidebar").classList.contains("open"))closeDrawer();return;}
+  if(e.key==="Escape"){if($("#overlay").classList.contains("show"))closeModal();else if($("#sidebar").classList.contains("open"))closeDrawer();return;}
   if(e.key==="Tab"){
     const ov=openOverlayEl();if(!ov)return;
     const f=focusables(ov);if(!f.length)return;
@@ -1235,9 +1236,6 @@ document.addEventListener("keydown",e=>{
 });
 
 /* to-do events */
-$("#todoBtn").addEventListener("click",openTodos);
-$("#closeTodo").addEventListener("click",closeTodos);
-$("#todoOverlay").addEventListener("click",e=>{if(e.target.id==="todoOverlay")closeTodos();});
 $("#todoAddBtn").addEventListener("click",addTodo);
 $("#todoText").addEventListener("input",()=>{renderTagPreview();refreshSuggest();});
 $("#todoText").addEventListener("keydown",e=>{
