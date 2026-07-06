@@ -160,15 +160,11 @@
   }
 
   /* top bar */
-  .topbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:11px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
-  .brand{display:flex;align-items:center;gap:11px;margin-right:2px}
-  .brandlogo{height:49px;width:auto;flex:none;display:block}
+  .topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+  .brandlogo{height:40px;width:auto;flex:none;display:block}
   .brandlogo.dark{display:none}
   html[data-theme="dark"] .brandlogo.light{display:none}
   html[data-theme="dark"] .brandlogo.dark{display:block}
-  .brand-divider{width:1px;height:26px;background:var(--border);flex:none;margin:0 2px}
-  .brand h1{font-family:"Space Grotesk";font-size:16px;font-weight:600;margin:0;line-height:1.05;letter-spacing:-.01em}
-  .brand .sub{font-size:11px;color:var(--faint);letter-spacing:.03em;text-transform:uppercase;font-weight:500}
   .filters{display:flex;gap:6px;background:var(--canvas);padding:4px;border-radius:9px}
   .chip{padding:6px 13px;border-radius:6px;font-size:12.5px;font-weight:500;color:var(--muted);transition:.15s;white-space:nowrap}
   .chip[data-on="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
@@ -343,7 +339,6 @@
   .err{grid-column:1/-1;color:var(--lost);font-size:12px;margin-top:-4px;display:none}
 
   /* ---------- tasks view (shared to-do list) ---------- */
-  .todo-badge{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:10.5px;font-weight:700;font-family:"JetBrains Mono";line-height:1;margin-left:1px}
   .tasks-panel{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:740px;margin:16px auto;background:var(--panel-bg);border:1px solid var(--border);border-radius:var(--panel-radius);box-shadow:var(--shadow);overflow:hidden}
   .tasks-head{padding:16px 20px 12px;border-bottom:1px solid var(--border)}
   .tasks-head h2{font-family:"Space Grotesk";font-size:17px;margin:0;font-weight:600}
@@ -439,7 +434,9 @@
 
   ::-webkit-scrollbar{height:11px;width:11px}
   ::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:8px;border:3px solid var(--canvas)} ::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-thumb-hover)}
-  @media (max-width:560px){ .modal-body{grid-template-columns:1fr} .stat{min-width:96px;padding:10px 14px}
+  @media (max-width:560px){ .modal-body{grid-template-columns:1fr}
+    .topbar{gap:8px;padding:9px 12px} .search{min-width:120px}
+    .infopanel{padding:10px 12px 0} .board-wrap{padding:12px 12px 22px}
     .todo-row-compose{flex-wrap:wrap} .todo-compose .todo-author{width:100%} .todo-suggest{left:16px;right:16px} }
   /* touch devices: hit areas reach the ~44px minimum without changing desktop density */
   @media (pointer:coarse){
@@ -1159,7 +1156,8 @@ function todoTextHTML(text){
 }
 function updateTodoBadge(){
   const n=state.todos.filter(t=>!t.done).length;
-  [$("#todoBadge"),$("#sbTaskBadge")].forEach(b=>{if(!b)return;if(n>0){b.textContent=n;b.style.display="inline-grid";}else b.style.display="none";});
+  const b=$("#sbTaskBadge");
+  if(b){if(n>0){b.textContent=n;b.style.display="inline-grid";}else b.style.display="none";}
   if(connected)renderInfoPanel(); // "Tasks open" tile tracks the same count
 }
 function setTodoFilter(tag){state.todoFilter=tag;renderTodos();}
@@ -1448,11 +1446,13 @@ function switchView(v){
 }
 function renderSbMembers(){
   const sec=$("#sbMemberSec");if(!sec)return;
-  if(MODE!=="server"||!state.user||!state.members.length){sec.style.display="none";return;}
+  if(MODE!=="server"||!state.user){sec.style.display="none";return;}
   sec.style.display="";
-  $("#sbMembers").innerHTML=state.members.map(m=>
+  const rows=state.members.map(m=>
     `<div class="sb-member" title="${esc(m.email)}">${avatarHTML(m.name)}<span class="sb-m-info"><span class="sb-m-name">${esc(m.name)}</span><span class="sb-m-sub">${m.role==="admin"?"Admin":"Member"}</span></span></div>`
   ).join("");
+  const hint=state.members.length<=1?'<div class="sb-empty">Share the app URL + invite code so teammates can create their own logins.</div>':"";
+  $("#sbMembers").innerHTML=rows+hint;
 }
 function renderSbUser(){
   const av=$("#sbUserAvatar");if(!av)return;
