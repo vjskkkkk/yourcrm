@@ -463,6 +463,23 @@
   .schedform-panel{max-width:760px}
   .gantt-panel{max-width:1240px}
   @media (max-width:780px){.sched-panel,.schedform-panel,.gantt-panel{margin:0;border-radius:0;border-left:none;border-right:none}}
+  .sched-head{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;padding:16px 20px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+  .sched-head h2{font-family:"Space Grotesk";font-size:17px;margin:0;font-weight:600}
+  .sched-head p{margin:4px 0 0;font-size:12px;color:var(--faint)}
+  .sched-head-acts{display:flex;gap:8px;align-items:center}
+  #schedSortSel{border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--surface);color:var(--ink);outline:none;font-size:12.5px}
+  #schedSortSel:focus{border-color:var(--accent)}
+  .sched-body{flex:1;overflow-y:auto;padding:12px 20px 18px;display:flex;flex-direction:column;gap:16px}
+  .sched-sec{display:flex;flex-direction:column;gap:8px}
+  .sched-row{display:flex;align-items:center;gap:14px;text-align:left;width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);transition:.13s;cursor:pointer}
+  .sched-row:hover{border-color:var(--border-strong);box-shadow:var(--shadow)}
+  .sched-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .sched-row-name{font-family:"Space Grotesk";font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sched-row-meta{font-size:11.5px;color:var(--faint)}
+  .sched-row-bar{max-width:340px}
+  .sched-row-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+  .sched-row-val{font-family:"JetBrains Mono";font-size:12px;font-weight:600}
+  .sched-row-pct{font-size:11px;color:var(--muted);font-weight:600}
 
   ::-webkit-scrollbar{height:11px;width:11px}
   ::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:8px;border:3px solid var(--canvas)} ::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-thumb-hover)}
@@ -1471,9 +1488,84 @@ function saveProject(){
 }
 
 /* ---------- execution schedule (per-lead gantt) ---------- */
+const SCHED_SORT_KEY="pipeline_sched_sort_v1";
+let currentGanttId=null, schedDraft=null, schedFormReturn="schedule";
+/* date helpers — parse at LOCAL midnight; never new Date("YYYY-MM-DD") which is UTC */
+function dparse(s){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||""));if(!m)return null;return new Date(+m[1],+m[2]-1,+m[3]);}
+function dayDiff(a,b){return Math.round((b-a)/864e5);}
+function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
+function fmtDay(d){return d.getDate()+" "+d.toLocaleString("en",{month:"short"});}
+function schedLeaves(S){const out=[];((S&&S.tasks)||[]).forEach(t=>{if(t.subtasks&&t.subtasks.length)t.subtasks.forEach(s=>out.push(s));else out.push(t);});return out;}
+function schedProgress(S){const ls=schedLeaves(S),t=ls.length,d=ls.filter(x=>x.done).length;return{d,t,pct:t?Math.round(d/t*100):0};}
+function schedIsDone(S){const ls=schedLeaves(S);return ls.length>0&&ls.every(x=>x.done);}
+function taskIsDone(t){return(t.subtasks&&t.subtasks.length)?t.subtasks.every(s=>s.done):!!t.done;}
+function schedItems(S){const out=[];((S&&S.tasks)||[]).forEach(t=>{out.push(t);(t.subtasks||[]).forEach(s=>out.push(s));});return out;}
+function schedRange(S){
+  let min=null,max=null;
+  schedItems(S).forEach(it=>{
+    const s=dparse(it.start),e0=dparse(it.end);if(!s)return;
+    const e=(e0&&e0>=s)?e0:s; // clamp invalid ranges to their start
+    if(!min||s<min)min=s; if(!max||e>max)max=e;
+  });
+  if(!min){min=new Date();min.setHours(0,0,0,0);max=min;}
+  return{min,max};
+}
+function schedSortMode(){try{const v=localStorage.getItem(SCHED_SORT_KEY);if(v==="value"||v==="alpha"||v==="recent")return v;}catch(e){}return"recent";}
+function schedRowHTML(l){
+  const S=l.schedule,pr=schedProgress(S),r=schedRange(S);
+  return `<button class="sched-row" data-lead="${esc(l.id)}">
+    <span class="sched-row-main">
+      <span class="sched-row-name">${esc(l.company||"—")}</span>
+      <span class="sched-row-meta">${fmtDay(r.min)} – ${fmtDay(r.max)} · ${pr.d}/${pr.t} done${S.createdBy?` · by ${esc(S.createdBy)}`:""}</span>
+      <span class="proj-bar sched-row-bar"><span style="width:${pr.pct}%"></span></span>
+    </span>
+    <span class="sched-row-side"><span class="sched-row-val">${fmtINR(l.value)}</span><span class="sched-row-pct">${pr.pct}%</span></span>
+  </button>`;
+}
 function renderScheduleHub(){
   const el=$("#scheduleView");if(!el)return;
-  el.innerHTML=`<div class="sched-panel"><div class="tasks-head"><h2>Execution Schedule</h2><p>Project schedules with Gantt charts — coming online.</p></div></div>`;
+  const mode=schedSortMode();
+  const withSched=state.leads.filter(l=>l.schedule&&Array.isArray(l.schedule.tasks)&&l.schedule.tasks.length);
+  withSched.sort((a,b)=>{
+    if(mode==="value")return(Number(b.value)||0)-(Number(a.value)||0);
+    if(mode==="alpha")return String(a.company||"").localeCompare(String(b.company||""));
+    return new Date((b.schedule&&b.schedule.updatedAt)||b.updatedAt||0)-new Date((a.schedule&&a.schedule.updatedAt)||a.updatedAt||0);
+  });
+  const open=withSched.filter(l=>!schedIsDone(l.schedule)),done=withSched.filter(l=>schedIsDone(l.schedule));
+  const section=(title,ls,empty)=>`<div class="sched-sec"><div class="ip-title">${title}</div>${ls.length?ls.map(schedRowHTML).join(""):`<div class="todo-empty">${empty}</div>`}</div>`;
+  el.innerHTML=`
+  <div class="sched-panel">
+    <div class="sched-head">
+      <div><h2>Execution Schedule</h2><p>Per-project task plans with Gantt charts, linked to your leads.</p></div>
+      <div class="sched-head-acts">
+        <select id="schedSortSel" title="Sort schedules" aria-label="Sort schedules">
+          <option value="recent">Most recent</option>
+          <option value="value">Order value</option>
+          <option value="alpha">A–Z</option>
+        </select>
+        <button class="btn btn-primary" id="schedNewBtn">+ New schedule</button>
+      </div>
+    </div>
+    <div class="sched-body">
+      ${withSched.length
+        ?section("In progress",open,"Nothing in progress — everything is done!")+section("Completed",done,"No completed projects yet.")
+        :`<div class="todo-empty">No execution schedules yet.<br>Click <b>New schedule</b> to plan a project's tasks and generate its Gantt chart.</div>`}
+    </div>
+  </div>`;
+  const sel=$("#schedSortSel");sel.value=mode;
+  sel.onchange=()=>{try{localStorage.setItem(SCHED_SORT_KEY,sel.value);}catch(e){}renderScheduleHub();};
+  $("#schedNewBtn").onclick=()=>openSchedForm(null,"schedule");
+  el.querySelectorAll(".sched-row").forEach(b=>b.onclick=()=>openGantt(b.dataset.lead));
+}
+function openGantt(id){currentGanttId=id;renderGanttView(id);switchView("gantt:"+id);}
+/* placeholders — replaced by the form (Phase 3) and gantt (Phase 4) */
+function openSchedForm(leadId,ret){
+  schedFormReturn=ret||"schedule";
+  $("#schedFormView").innerHTML=`<div class="schedform-panel"><div class="tasks-head"><h2>Schedule form</h2><p>Coming in the next build step.</p></div></div>`;
+  switchView("schedform");
+}
+function renderGanttView(id){
+  $("#ganttView").innerHTML=`<div class="gantt-panel"><div class="tasks-head"><h2>Gantt</h2><p>Coming in the next build step.</p></div></div>`;
 }
 
 /* ---------- sidebar + views ---------- */
