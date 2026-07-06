@@ -36,7 +36,7 @@
     --del-hover-bg:#FCF3F2; --overlay-hover:rgba(0,0,0,.06);
     /* sidebar + dashboard panels (layout overhaul) */
     --sidebar-w:236px; --sidebar-bg:#FFFFFF; --sb-active-bg:#EEF1F4;
-    --panel-bg:#FFFFFF; --panel-radius:16px;
+    --panel-bg:#FFFFFF; --panel-radius:16px; --col-well:rgba(255,255,255,.55);
     --chart-bar:#16202B; --chart-track:#EEF1F4; --gauge-fg:#E8730C; --gauge-track:#EEF1F4;
   }
   html[data-theme="dark"]{
@@ -57,7 +57,7 @@
     --prio-wash:rgba(124,107,245,.12);
     --glass-blur:blur(14px) saturate(160%);
     --sidebar-bg:rgba(255,255,255,.03); --sb-active-bg:rgba(255,255,255,.08);
-    --panel-bg:rgba(255,255,255,.04);
+    --panel-bg:rgba(255,255,255,.04); --col-well:rgba(255,255,255,.025);
     --chart-bar:#A99BFF; --chart-track:rgba(255,255,255,.08); --gauge-fg:#7C6BF5; --gauge-track:rgba(255,255,255,.10);
     --nav-hover-bg:rgba(255,255,255,.08);
     --won-btn-bg:rgba(61,214,140,.10); --won-btn-border:rgba(61,214,140,.28); --lost-btn-bg:rgba(248,113,113,.10); --lost-btn-border:rgba(248,113,113,.28);
@@ -232,20 +232,20 @@
   .group-dot{width:9px;height:9px;border-radius:3px;flex:none}
   .group-band .label{font-family:"Space Grotesk";font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
   .group-band .rule{flex:1;height:1px;background:var(--border)}
-  .cols{display:flex;gap:12px}
-  .col{width:266px;flex:none;display:flex;flex-direction:column;gap:9px}
-  .col-head{position:sticky;top:0;z-index:2;background:var(--canvas);padding:3px 2px 6px}
+  .cols{display:flex;gap:14px}
+  .col{width:272px;flex:none;display:flex;flex-direction:column;gap:8px}
+  .col-head{position:sticky;top:0;z-index:2;background:var(--canvas);padding:3px 2px 7px}
   .col-head .row1{display:flex;align-items:center;gap:8px}
-  .col-num{font-family:"JetBrains Mono";font-size:11px;font-weight:600;color:#fff;background:var(--g);border-radius:5px;padding:2px 6px;flex:none}
-  .col-name{font-size:12.5px;font-weight:600;color:var(--ink);line-height:1.15;flex:1}
+  .col-num{font-family:"JetBrains Mono";font-size:11px;font-weight:600;color:#fff;background:var(--g);border-radius:6px;padding:2.5px 7px;flex:none}
+  .col-name{font-size:13px;font-weight:600;color:var(--ink);line-height:1.15;flex:1;letter-spacing:-.005em}
+  .col-count{font-family:"JetBrains Mono";font-size:10.5px;color:var(--muted);font-weight:600;background:var(--sb-active-bg);border:1px solid var(--border);border-radius:999px;padding:1.5px 8px;flex:none}
   .col-meta{display:flex;align-items:center;gap:6px;margin-top:5px;padding-left:1px}
-  .col-count{font-family:"JetBrains Mono";font-size:11px;color:var(--muted);font-weight:500}
   .col-sum{font-family:"JetBrains Mono";font-size:11px;color:var(--faint);margin-left:auto}
-  .col-line{height:2px;border-radius:2px;background:var(--g);opacity:.25;margin-top:6px}
-  .stack{display:flex;flex-direction:column;gap:9px;min-height:24px}
+  .col-line{height:3px;border-radius:3px;background:var(--g);opacity:.3;margin-top:6px}
+  .stack{display:flex;flex-direction:column;gap:9px;min-height:56px;background:var(--col-well);border:1px solid var(--border);border-radius:14px;padding:9px}
 
   /* card */
-  .card{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--g);border-radius:10px;padding:11px 12px 10px;box-shadow:var(--shadow);transition:.14s;position:relative;cursor:pointer}
+  .card{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--g);border-radius:12px;padding:12px 13px 11px;box-shadow:var(--shadow);transition:.14s;position:relative;cursor:pointer}
   .card:hover{box-shadow:var(--shadow-lift);transform:translateY(-1px)}
   .card.won{border-left-color:var(--won);background:var(--won-card-bg)}
   .card.lost{border-left-color:var(--lost);background:var(--lost-card-bg)}
@@ -253,9 +253,9 @@
   .card.prio:hover{box-shadow:0 0 0 1.5px var(--accent), var(--shadow-lift)}
   .card.prio:not(.won):not(.lost){background:var(--prio-wash)}
   .c-top{display:flex;align-items:flex-start;gap:8px}
-  .c-company{font-size:13.5px;font-weight:600;line-height:1.2;flex:1;cursor:pointer;letter-spacing:-.005em}
+  .c-company{font-family:"Space Grotesk";font-size:14.5px;font-weight:600;line-height:1.22;flex:1;cursor:pointer;letter-spacing:-.01em}
   .c-company:hover{color:var(--accent-deep)}
-  .c-value{font-family:"JetBrains Mono";font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap}
+  .c-value{font-family:"JetBrains Mono";font-size:11.5px;font-weight:600;color:var(--ink);white-space:nowrap;background:var(--sb-active-bg);border-radius:6px;padding:2.5px 7px}
   .c-prod{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.02em;padding:2px 7px;border-radius:5px;margin-top:6px}
   .c-outcome{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:2px 7px;border-radius:5px;margin-left:6px}
   .c-outcome svg{width:11px;height:11px}
@@ -923,7 +923,7 @@ function renderBoard(){
 function colHTML(s,leads){
   const sum=leads.filter(isOpen).reduce((a,l)=>a+(Number(l.value)||0),0);
   const cards=leads.length?leads.map(cardHTML).join(""):`<div class="empty-col">—</div>`;
-  return `<div class="col" style="--g:var(${s.v})"><div class="col-head"><div class="row1"><span class="col-num">${String(s.n).padStart(2,"0")}</span><span class="col-name">${esc(s.name)}</span></div><div class="col-meta"><span class="col-count">${leads.length} lead${leads.length===1?"":"s"}</span><span class="col-sum">${sum?fmtINR(sum):""}</span></div><div class="col-line"></div></div><div class="stack">${cards}</div></div>`;
+  return `<div class="col" style="--g:var(${s.v})"><div class="col-head"><div class="row1"><span class="col-num">${String(s.n).padStart(2,"0")}</span><span class="col-name">${esc(s.name)}</span><span class="col-count" title="${leads.length} lead${leads.length===1?"":"s"}">${leads.length}</span></div>${sum?`<div class="col-meta"><span class="col-sum">${fmtINR(sum)}</span></div>`:""}<div class="col-line"></div></div><div class="stack">${cards}</div></div>`;
 }
 function cardHTML(l){
   const st=STAGES.find(s=>s.n===l.stage)||STAGES[0];
