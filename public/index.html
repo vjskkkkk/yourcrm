@@ -72,7 +72,7 @@
     background-attachment:fixed;
   }
   html[data-theme="dark"] .topbar,
-  html[data-theme="dark"] .stats,
+  html[data-theme="dark"] .ip-card,
   html[data-theme="dark"] .sidebar,
   html[data-theme="dark"] .modal,
   html[data-theme="dark"] .card,
@@ -92,7 +92,7 @@
     html[data-theme="dark"] .modal,
     html[data-theme="dark"] .topbar,
     html[data-theme="dark"] .sidebar,
-    html[data-theme="dark"] .stats{background:#15151C}
+    html[data-theme="dark"] .ip-card{background:#15151C}
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
@@ -185,13 +185,26 @@
   .btn-primary{background:var(--btn-primary-bg);color:var(--btn-primary-fg)} .btn-primary:hover{background:var(--btn-primary-hover)}
   .btn-ghost{color:var(--muted);border:1px solid var(--border)} .btn-ghost:hover{color:var(--ink);border-color:var(--border-strong);background:var(--surface)}
 
-  /* stats */
-  .stats{display:flex;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto}
-  .stat{padding:11px 20px;border-right:1px solid var(--border);min-width:118px;flex:none}
-  .stat .k{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:600}
-  .stat .v{font-family:"Space Grotesk";font-size:19px;font-weight:600;margin-top:2px;letter-spacing:-.01em}
-  .stat .v small{font-size:12px;color:var(--muted);font-weight:500;margin-left:3px}
-  .stat.won .v{color:var(--won)} .stat.lost .v{color:var(--lost)}
+  /* info panel (chart + gauge + stat tiles) */
+  .infopanel{display:grid;grid-template-columns:minmax(250px,1.3fr) auto minmax(280px,1.25fr);gap:12px;padding:14px 20px 0;flex:none;align-items:stretch}
+  .infopanel:empty{display:none}
+  .ip-card{background:var(--panel-bg);border:1px solid var(--border);border-radius:var(--panel-radius);padding:13px 16px;box-shadow:var(--shadow);min-width:0}
+  .ip-title{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:600;margin-bottom:6px}
+  .ip-chart svg{width:100%;height:auto;display:block;max-height:132px}
+  .ip-gauge{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:158px}
+  .ip-gauge svg{width:126px;height:auto;display:block}
+  .ip-tiles{display:flex;flex-direction:column;gap:9px;justify-content:center}
+  .ip-bigrow{display:flex;gap:8px;flex-wrap:wrap}
+  .ip-big{flex:1 1 104px;min-width:0}
+  .ip-big .k{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);font-weight:600;white-space:nowrap}
+  .ip-big .v{font-family:"Space Grotesk";font-size:21px;font-weight:600;margin-top:2px;letter-spacing:-.01em;white-space:nowrap}
+  .ip-minirow{display:flex;gap:16px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:8px}
+  .ip-mini{display:flex;align-items:baseline;gap:6px}
+  .ip-mini .k{font-size:11px;color:var(--muted)}
+  .ip-mini .v{font-family:"Space Grotesk";font-size:14px;font-weight:600}
+  .ip-mini.won .v{color:var(--won)} .ip-mini.lost .v{color:var(--lost)}
+  @media (max-width:1180px){.infopanel{grid-template-columns:1fr 1fr}.ip-chart{grid-column:1/-1}}
+  @media (max-width:700px){.infopanel{grid-template-columns:1fr}}
 
   /* save-failure toast */
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(14px);z-index:80;
@@ -463,7 +476,7 @@
 </div>
 
 <section class="view" id="dashView">
-  <div class="stats" id="stats"></div>
+  <section class="infopanel" id="infoPanel" aria-label="Pipeline overview"></section>
   <main class="board-wrap" id="boardWrap"></main>
 </section>
 <section class="view" id="tasksView" hidden></section>
@@ -833,13 +846,59 @@ async function reloadFromFile(){
 
 /* ---------- render ---------- */
 function visibleLeads(){return state.leads.filter(l=>{if(state.product!=="all"&&l.product!==state.product)return false;if(state.priorityOnly&&!l.priority)return false;if(state.search){const q=state.search.toLowerCase();if(!((l.company||"").toLowerCase().includes(q)||(l.contact||"").toLowerCase().includes(q)||(l.responsible||"").toLowerCase().includes(q)))return false;}return true;});}
-function render(){if(!connected)return;renderStats();renderBoard();}
-function renderStats(){
+function render(){if(!connected)return;renderInfoPanel();renderBoard();}
+/* info panel: hand-rolled SVG chart + gauge (zero dependencies, theme-aware via tokens) */
+function weekStart(d){const dt=new Date(d);const day=(dt.getDay()+6)%7;dt.setDate(dt.getDate()-day);dt.setHours(0,0,0,0);return dt;}
+function barChartSVG(leads){
+  const cur=weekStart(new Date()),buckets=[];
+  for(let i=7;i>=0;i--){const s=new Date(cur);s.setDate(s.getDate()-7*i);buckets.push({t:s.getTime(),n:0});}
+  leads.forEach(l=>{if(!l.createdAt)return;const t=weekStart(new Date(l.createdAt)).getTime();const b=buckets.find(x=>x.t===t);if(b)b.n++;});
+  const max=Math.max(1,...buckets.map(b=>b.n));
+  const W=320,H=132,slot=W/8,bw=Math.round(slot)-9;
+  const fmt=t=>{const d=new Date(t);return d.getDate()+" "+d.toLocaleString("en",{month:"short"});};
+  let p="";
+  buckets.forEach((b,i)=>{
+    const x=Math.round(i*slot)+4,h=Math.max(3,Math.round(b.n/max*84)),y=106-h;
+    p+=`<rect x="${x}" y="14" width="${bw}" height="92" rx="5" fill="var(--chart-track)"/>`;
+    if(b.n>0){
+      p+=`<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="5" fill="var(--chart-bar)"/>`;
+      p+=`<text x="${x+bw/2}" y="${y-4}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--muted)">${b.n}</text>`;
+    }
+    p+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" font-size="8.5" fill="var(--faint)">${fmt(b.t)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="New leads per week, last 8 weeks">${p}</svg>`;
+}
+function gaugeSVG(pct){
+  pct=Math.max(0,Math.min(100,Math.round(pct)||0));
+  const arc='d="M12 64 A52 52 0 0 1 112 64" pathLength="100" stroke-width="11" fill="none" stroke-linecap="round"';
+  return `<svg viewBox="0 0 124 76" role="img" aria-label="Win rate ${pct} percent">
+    <path ${arc} stroke="var(--gauge-track)"/>
+    ${pct>0?`<path ${arc} stroke="var(--gauge-fg)" stroke-dasharray="${pct} 100"/>`:""}
+    <text x="62" y="60" text-anchor="middle" font-family="Space Grotesk,Inter,sans-serif" font-size="23" font-weight="600" fill="var(--ink)">${pct}%</text>
+  </svg>`;
+}
+function renderInfoPanel(){
+  const el=$("#infoPanel");if(!el)return;
   const ls=visibleLeads(),open=ls.filter(isOpen),won=ls.filter(l=>l.outcome==="won"),lost=ls.filter(l=>l.outcome==="lost");
   const pipe=open.reduce((s,l)=>s+(Number(l.value)||0),0),wonVal=won.reduce((s,l)=>s+(Number(l.value)||0),0);
   const wr=(won.length+lost.length)?Math.round(won.length/(won.length+lost.length)*100):0;
-  const cells=[["Open deals",open.length],["Pipeline value",fmtINR(pipe)],["Won",won.length],["Won value",fmtINR(wonVal)],["Lost",lost.length],["Win rate",wr+"<small>%</small>"],["Reds this month",monthlyReds(ls)]];
-  $("#stats").innerHTML=cells.map(([k,v])=>{const cls=(k==="Won"||k==="Won value")?"won":(k==="Lost"||k==="Reds this month")?"lost":"";return `<div class="stat ${cls}"><div class="k">${k}</div><div class="v">${v}</div></div>`;}).join("");
+  const openTasks=state.todos.filter(t=>!t.done).length;
+  el.innerHTML=`
+    <div class="ip-card ip-chart"><div class="ip-title">New leads · last 8 weeks</div>${barChartSVG(ls)}</div>
+    <div class="ip-card ip-gauge">${gaugeSVG(wr)}<div class="ip-title" style="margin:7px 0 0">Win rate</div></div>
+    <div class="ip-card ip-tiles">
+      <div class="ip-bigrow">
+        <div class="ip-big"><div class="k">Pipeline value</div><div class="v">${fmtINR(pipe)}</div></div>
+        <div class="ip-big"><div class="k">Open deals</div><div class="v">${open.length}</div></div>
+        <div class="ip-big"><div class="k">Tasks open</div><div class="v">${openTasks}</div></div>
+      </div>
+      <div class="ip-minirow">
+        <div class="ip-mini won"><span class="k">Won</span><span class="v">${won.length}</span></div>
+        <div class="ip-mini won"><span class="k">Won value</span><span class="v">${fmtINR(wonVal)}</span></div>
+        <div class="ip-mini lost"><span class="k">Lost</span><span class="v">${lost.length}</span></div>
+        <div class="ip-mini lost"><span class="k">Reds this month</span><span class="v">${monthlyReds(ls)}</span></div>
+      </div>
+    </div>`;
 }
 function monthlyReds(leads){
   const now=new Date();
@@ -994,6 +1053,7 @@ function todoTextHTML(text){
 function updateTodoBadge(){
   const n=state.todos.filter(t=>!t.done).length;
   [$("#todoBadge"),$("#sbTaskBadge")].forEach(b=>{if(!b)return;if(n>0){b.textContent=n;b.style.display="inline-grid";}else b.style.display="none";});
+  if(connected)renderInfoPanel(); // "Tasks open" tile tracks the same count
 }
 function setTodoFilter(tag){state.todoFilter=tag;renderTodos();}
 function renderTodos(){
