@@ -504,6 +504,38 @@
   .sf-del:hover{color:var(--lost);border-color:var(--lost)}
   .sf-err{color:var(--lost);font-size:12.5px;min-height:16px}
   @media (max-width:560px){.sf-row .sf-date{flex:1 1 40%} .sf-row.sf-sub{margin-left:14px} .sf-row.sf-sub::before{left:-10px;width:6px}}
+  /* gantt chart */
+  .g-headline{display:flex;align-items:center;gap:12px;flex:1;min-width:0;flex-wrap:wrap}
+  .g-title{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+  .g-title h2{font-family:"Space Grotesk";font-size:18px;margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+  .g-done-badge{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--won);border:1px solid var(--won);border-radius:999px;padding:3px 9px}
+  .g-progress{padding:12px 20px;border-bottom:1px solid var(--border)}
+  .gantt-scroll{flex:1;overflow:auto;padding:14px 16px 18px}
+  .g-grid{width:max-content;min-width:100%}
+  .g-row{display:grid;grid-template-columns:var(--gantt-label) repeat(var(--gantt-n),var(--day-w));align-items:center;position:relative;z-index:1}
+  .g-week{font-size:10.5px;font-weight:600;letter-spacing:.04em;color:var(--muted);padding:2px 6px 4px;border-left:1px solid var(--border);white-space:nowrap}
+  .g-day{font-size:9px;color:var(--faint);text-align:center;padding-bottom:3px}
+  .g-day.g-wknd{color:var(--muted);opacity:.65}
+  .g-body{position:relative}
+  .g-body::before{content:"";position:absolute;inset:0 0 0 var(--gantt-label);background:repeating-linear-gradient(to right,transparent 0 calc(var(--day-w)*5),var(--wknd) calc(var(--day-w)*5) calc(var(--day-w)*7));pointer-events:none;z-index:0}
+  .g-taskrow{min-height:36px;border-top:1px solid var(--border)}
+  .g-subrow{min-height:30px}
+  .g-label{grid-column:1;position:sticky;left:0;background:var(--canvas);z-index:2;display:flex;align-items:center;gap:8px;padding:5px 10px 5px 2px;height:100%;min-width:0;border-right:1px solid var(--border)}
+  .g-corner{height:auto;align-self:stretch}
+  .g-sublabel{padding-left:24px}
+  .g-name{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .g-taskrow .g-name{font-weight:600}
+  .g-donerow .g-name{text-decoration:line-through;color:var(--faint)}
+  .g-badge{font-family:"JetBrains Mono";font-size:9.5px;font-weight:600;color:var(--muted);background:var(--sb-active-bg);border:1px solid var(--border);border-radius:999px;padding:1px 6px;flex:none}
+  .g-label .todo-check{width:15px;height:15px;margin:0;flex:none}
+  .g-bar{border-radius:5px;align-self:center;position:relative;z-index:1;min-width:6px}
+  .g-bar-task{height:18px;background:var(--accent)}
+  .g-bar-sub{height:12px;background:var(--chart-bar);opacity:.85}
+  .g-bar-parent{height:7px;background:var(--ink);opacity:.35;border-radius:4px}
+  .g-bar-done{background:var(--won);opacity:.5}
+  .g-bar-warn{outline:2px dashed var(--lost);outline-offset:1px}
+  .g-today{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);left:calc(var(--gantt-label) + var(--day-w)*var(--today-idx) + var(--day-w)/2);z-index:3;pointer-events:none}
+  .g-today-chip{position:absolute;top:2px;left:calc(var(--gantt-label) + var(--day-w)*var(--today-idx) + var(--day-w)/2 + 5px);font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);z-index:3;pointer-events:none}
 
   ::-webkit-scrollbar{height:11px;width:11px}
   ::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:8px;border:3px solid var(--canvas)} ::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-thumb-hover)}
@@ -1740,8 +1772,113 @@ function saveSchedForm(){
   save();render();
   openGantt(l.id);
 }
+/* ----- gantt view (hand-rolled CSS grid: day columns, week labels, today line) ----- */
 function renderGanttView(id){
-  $("#ganttView").innerHTML=`<div class="gantt-panel"><div class="tasks-head"><h2>Gantt</h2><p>Coming in the next build step.</p></div></div>`;
+  const el=$("#ganttView");if(!el)return;
+  const l=state.leads.find(x=>x.id===id);
+  if(!l||!l.schedule||!Array.isArray(l.schedule.tasks)||!l.schedule.tasks.length){
+    el.innerHTML=`<div class="center"><div class="box"><h2>Schedule not found</h2><p>It may have been deleted by a teammate.</p><div class="acts"><button class="btn btn-primary" id="gBackHub">Back to Execution Schedule</button></div></div></div>`;
+    const b=$("#gBackHub");if(b)b.onclick=()=>{renderScheduleHub();switchView("schedule");};
+    return;
+  }
+  const S=l.schedule,pr=schedProgress(S);
+  el.innerHTML=`
+  <div class="gantt-panel">
+    <div class="sched-head">
+      <div class="g-headline">
+        <button class="btn btn-ghost" id="gBack">← Schedules</button>
+        <div class="g-title">
+          <h2>${esc(l.company||"—")}</h2>
+          <span class="c-prod ${l.product==="Terralux"?"terralux":"sports"}">${esc(l.product||"")}</span>
+          <span class="sched-row-val">${fmtINR(l.value)}</span>
+          ${schedIsDone(S)?'<span class="g-done-badge">Completed</span>':""}
+        </div>
+      </div>
+      <div class="sched-head-acts">
+        <button class="btn btn-ghost" id="gEdit">Edit</button>
+        <button class="btn btn-ghost proj-del" id="gDelete">Delete</button>
+      </div>
+    </div>
+    <div class="g-progress">
+      <div class="proj-progress-top"><span>${pr.d} of ${pr.t} item${pr.t===1?"":"s"} done${S.createdBy?` · plan by ${esc(S.createdBy)}`:""}</span><b>${pr.pct}%</b></div>
+      <div class="proj-bar"><span style="width:${pr.pct}%"></span></div>
+    </div>
+    <div class="gantt-scroll" id="ganttScroll"></div>
+  </div>`;
+  $("#gBack").onclick=()=>{renderScheduleHub();switchView("schedule");};
+  $("#gEdit").onclick=()=>openSchedForm(l.id,"gantt:"+l.id);
+  $("#gDelete").onclick=()=>deleteSchedule(l.id);
+  renderGanttGrid(l); // two-step: shell is mounted, so clientWidth is measurable
+}
+function renderGanttGrid(l){
+  const scroll=$("#ganttScroll");if(!scroll)return;
+  const S=l.schedule,r=schedRange(S);
+  const chartStart=weekStart(r.min),chartEnd=addDays(weekStart(r.max),6);
+  const N=dayDiff(chartStart,chartEnd)+1,weeks=N/7;      // N is a multiple of 7
+  const avail=Math.max(320,scroll.clientWidth)-200-2;    // 200 = --gantt-label
+  const dayW=Math.max(18,Math.min(44,Math.floor(avail/N)));
+  const today=new Date();today.setHours(0,0,0,0);
+  const tIdx=dayDiff(chartStart,today);
+  let head='<div class="g-row g-weekrow"><div class="g-label g-corner"></div>';
+  for(let w=0;w<weeks;w++)head+=`<div class="g-week" style="grid-column:${2+w*7} / span 7">${fmtDay(addDays(chartStart,w*7))}</div>`;
+  head+='</div>';
+  let days='';
+  if(dayW>=22){
+    days='<div class="g-row g-dayrow"><div class="g-label g-corner"></div>';
+    for(let i=0;i<N;i++)days+=`<div class="g-day${i%7>=5?" g-wknd":""}" style="grid-column:${2+i}">${addDays(chartStart,i).getDate()}</div>`;
+    days+='</div>';
+  }
+  const bar=(it,cls)=>{
+    const s=dparse(it.start),e0=dparse(it.end);
+    if(!s)return"";
+    const invalid=!(e0&&e0>=s);
+    const si=dayDiff(chartStart,s),ei=invalid?si:dayDiff(chartStart,e0);
+    return `<div class="g-bar ${cls}${invalid?" g-bar-warn":""}" style="grid-column:${2+si} / ${2+ei+1}" title="${esc(it.text)}: ${esc(it.start)} → ${esc(it.end||it.start)}"></div>`;
+  };
+  let rows="";
+  S.tasks.forEach(t=>{
+    const hasSubs=t.subtasks&&t.subtasks.length,tdone=taskIsDone(t);
+    rows+=`<div class="g-row g-taskrow${tdone?" g-donerow":""}">
+      <div class="g-label">
+        ${hasSubs
+          ?`<span class="g-badge" title="Subtasks done">${t.subtasks.filter(s=>s.done).length}/${t.subtasks.length}</span>`
+          :`<input type="checkbox" class="todo-check" data-gc data-tid="${esc(t.id)}" ${t.done?"checked":""} aria-label="Mark task done"/>`}
+        <span class="g-name">${esc(t.text)}</span>
+      </div>
+      ${bar(t,hasSubs?"g-bar-parent":(tdone?"g-bar-task g-bar-done":"g-bar-task"))}
+    </div>`;
+    (t.subtasks||[]).forEach(s=>{
+      rows+=`<div class="g-row g-subrow${s.done?" g-donerow":""}">
+        <div class="g-label g-sublabel">
+          <input type="checkbox" class="todo-check" data-gc data-tid="${esc(t.id)}" data-sid="${esc(s.id)}" ${s.done?"checked":""} aria-label="Mark subtask done"/>
+          <span class="g-name">${esc(s.text)}</span>
+        </div>
+        ${bar(s,s.done?"g-bar-sub g-bar-done":"g-bar-sub")}
+      </div>`;
+    });
+  });
+  const todayBits=(tIdx>=0&&tIdx<N)?'<div class="g-today"></div><div class="g-today-chip">Today</div>':"";
+  scroll.innerHTML=`<div class="g-grid" style="--day-w:${dayW}px;--gantt-n:${N};--today-idx:${tIdx}">
+    ${head}${days}
+    <div class="g-body">${rows}${todayBits}</div>
+  </div>`;
+  scroll.onchange=e=>{const c=e.target.closest("[data-gc]");if(c)ganttToggle(l.id,c.dataset.tid,c.dataset.sid);};
+}
+function ganttToggle(lid,tid,sid){
+  const l=state.leads.find(x=>x.id===lid);if(!l||!l.schedule)return;
+  const t=(l.schedule.tasks||[]).find(x=>x.id===tid);if(!t)return;
+  if(sid){const s=(t.subtasks||[]).find(x=>x.id===sid);if(!s)return;s.done=!s.done;}
+  else t.done=!t.done;
+  l.schedule.updatedAt=new Date().toISOString(); // deliberately no touch(l): board order/"ago" untouched
+  save();
+  renderGanttView(lid);
+}
+function deleteSchedule(id){
+  const l=state.leads.find(x=>x.id===id);if(!l||!l.schedule)return;
+  if(!confirm(`Delete the execution schedule for "${l.company||"this lead"}"? The lead itself is not affected.`))return;
+  delete l.schedule;
+  touch(l);save();render();
+  renderScheduleHub();switchView("schedule");
 }
 
 /* ---------- sidebar + views ---------- */
