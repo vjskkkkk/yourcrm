@@ -325,6 +325,9 @@
   .iconbtn{padding:9px;width:38px;justify-content:center}
   .c-flag{display:inline-flex;align-items:center;color:var(--accent);flex:none;margin-left:2px}
   .c-flag svg{width:15px;height:15px}
+  .c-gantt{width:22px;height:22px;border-radius:6px;display:inline-grid;place-items:center;color:var(--accent-deep);border:1px solid var(--border);flex:none;background:var(--sb-active-bg)}
+  .c-gantt:hover{color:var(--accent);border-color:var(--accent)}
+  .c-gantt svg{width:13px;height:13px}
   .field .prio-check{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--ink);cursor:pointer;padding:8px 0;user-select:none}
   .field .prio-check input{width:17px;height:17px;flex:none;padding:0;border:0;box-shadow:none;accent-color:var(--accent);cursor:pointer}
 
@@ -547,6 +550,7 @@
   @media (pointer:coarse){
     .nav{width:44px;height:40px} .todo-del{width:40px;height:40px;opacity:1} .x{width:40px;height:40px}
     .chip{padding:10px 15px} .edit{padding:9px 11px} .mini{padding:9px 11px}
+    .c-gantt{width:36px;height:32px} .sf-mini{padding:9px 12px} .g-label .todo-check{width:19px;height:19px}
   }
 </style>
 
@@ -964,7 +968,7 @@ async function pollRefresh(){
     if(r.status===401){stopPolling();showAuth("login","Your session expired — sign in again.");return;}
     if(!r.ok)return;
     const data=await r.json();
-    if(Array.isArray(data)&&JSON.stringify(data)!==JSON.stringify(state.leads)){state.leads=data;cache();render();}
+    if(Array.isArray(data)&&JSON.stringify(data)!==JSON.stringify(state.leads)){state.leads=data;cache();render();refreshScheduleViews();}
   }catch(e){}
 }
 
@@ -1154,7 +1158,8 @@ function cardHTML(l){
   const flag=l.priority?`<span class="c-flag" title="Priority"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></span>`:"";
   const outcomeBadge=outc==="won"?`<span class="c-outcome won"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Won</span>`:outc==="lost"?`<span class="c-outcome lost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Lost</span>`:"";
   const owner=l.responsible?`<div class="c-line c-owner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>${esc(l.responsible)}</div>`:"";
-  return `<div class="card ${outc}${l.priority?" prio":""}" id="card-${l.id}" style="--g:var(${st.v})"><div class="c-top"><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}<span class="c-value">${fmtINR(l.value)}</span></div>${dateBadgeHTML(l)}<span class="c-prod ${prodCls}">${esc(l.product)}</span>${outcomeBadge}${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${driveBtn}<div class="meter">${meter}</div>${foot}</div>`;
+  const ganttBtn=l.schedule?`<button class="c-gantt" data-act="gantt" data-id="${l.id}" title="Open execution schedule (Gantt)" aria-label="Open execution schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18"/><path d="M7 6h9"/><path d="M7 12h13"/><path d="M7 18h6"/></svg></button>`:"";
+  return `<div class="card ${outc}${l.priority?" prio":""}" id="card-${l.id}" style="--g:var(${st.v})"><div class="c-top"><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}${ganttBtn}<span class="c-value">${fmtINR(l.value)}</span></div>${dateBadgeHTML(l)}<span class="c-prod ${prodCls}">${esc(l.product)}</span>${outcomeBadge}${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${driveBtn}<div class="meter">${meter}</div>${foot}</div>`;
 }
 function emptyState(){
   return `<div class="center"><div class="box"><div class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="6" rx="1"/></svg></div><h2>Your board is empty</h2><p>Add a lead the moment it lands — email, WhatsApp, a call — and walk it across the 12 stages with one tap.</p><div class="acts"><button class="btn btn-primary" id="emptyAdd"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add your first lead</button><button class="btn btn-ghost" id="emptySample">Load sample leads</button></div></div></div>`;
@@ -1191,6 +1196,8 @@ function saveLead(){
 function deleteLead(){if(!editingId)return;if(!confirm("Delete this lead permanently?"))return;state.leads=state.leads.filter(x=>x.id!==editingId);save();closeModal();render();}
 
 /* ---------- export / import ---------- */
+/* NOTE: CSV uses a fixed column list — lead.schedule (execution plans) is NOT included,
+   so a CSV export/import round-trip drops schedules. Use Export→shift-click (JSON) for full backups. */
 function exportCSV(){
   const cols=["company","product","value","stage","outcome","priority","responsible","contact","source","phone","email","drive","notes","createdAt","updatedAt","quotedAt"];
   const rows=[cols.join(",")];
@@ -1208,7 +1215,9 @@ function handleImport(file){
       else{leads=JSON.parse(r.result);}
       if(!Array.isArray(leads))throw new Error("File doesn't contain a list of leads.");
       if(!confirm("Import "+leads.length+" leads? This replaces what's currently on the board."))return;
-      state.leads=leads.map(l=>({id:l.id||uid(),outcome:l.outcome||"",createdAt:l.createdAt||new Date().toISOString(),updatedAt:l.updatedAt||new Date().toISOString(),company:l.company||"",product:l.product||"Sports Infra",value:Number(l.value)||0,responsible:l.responsible||"",priority:l.priority===true||String(l.priority).toLowerCase()==="true",contact:l.contact||"",source:l.source||"",phone:l.phone||"",email:l.email||"",stage:Number(l.stage)||stageFromName(l.stage)||1,drive:l.drive||"",notes:l.notes||"",quotedAt:l.quotedAt||null}));
+      state.leads=leads.map(l=>({id:l.id||uid(),outcome:l.outcome||"",createdAt:l.createdAt||new Date().toISOString(),updatedAt:l.updatedAt||new Date().toISOString(),company:l.company||"",product:l.product||"Sports Infra",value:Number(l.value)||0,responsible:l.responsible||"",priority:l.priority===true||String(l.priority).toLowerCase()==="true",contact:l.contact||"",source:l.source||"",phone:l.phone||"",email:l.email||"",stage:Number(l.stage)||stageFromName(l.stage)||1,drive:l.drive||"",notes:l.notes||"",quotedAt:l.quotedAt||null,
+        // execution schedules survive JSON round-trips (CSV has no schedule column)
+        ...(l.schedule&&typeof l.schedule==="object"&&Array.isArray(l.schedule.tasks)?{schedule:l.schedule}:{})}));
       save();render();
     }catch(e){
       const msg=(e instanceof SyntaxError)
@@ -1614,6 +1623,17 @@ function renderScheduleHub(){
   el.querySelectorAll(".sched-row").forEach(b=>b.onclick=()=>openGantt(b.dataset.lead));
 }
 function openGantt(id){currentGanttId=id;renderGanttView(id);switchView("gantt:"+id);}
+function refreshScheduleViews(){ // called when polled lead data changed
+  const fv=$("#schedFormView"); if(fv&&!fv.hidden)return;   // form edits a local draft — never repaint under the user
+  const hub=$("#scheduleView"); if(hub&&!hub.hidden)renderScheduleHub();
+  const gv=$("#ganttView"); if(gv&&!gv.hidden&&currentGanttId)renderGanttView(currentGanttId);
+}
+let ganttResizeTimer=null;
+window.addEventListener("resize",()=>{ // re-fit day width when the window changes
+  const gv=$("#ganttView");if(!gv||gv.hidden||!currentGanttId)return;
+  clearTimeout(ganttResizeTimer);
+  ganttResizeTimer=setTimeout(()=>{const l=state.leads.find(x=>x.id===currentGanttId);if(l&&l.schedule)renderGanttGrid(l);},150);
+});
 /* ----- schedule form (draft-based: polls can never yank it) ----- */
 function newSchedSub(){return{id:uid(),text:"",start:"",end:"",done:false};}
 function newSchedTask(){return{id:uid(),text:"",start:"",end:"",done:false,subtasks:[]};}
@@ -2041,7 +2061,7 @@ $("#setDefProd").addEventListener("change",e=>{
 });
 $("#boardWrap").addEventListener("click",e=>{
   const t=e.target.closest("[data-act]");
-  if(t){const id=t.dataset.id,act=t.dataset.act;if(act==="next")moveLead(id,1);else if(act==="back")moveLead(id,-1);else if(act==="won")setOutcome(id,"won");else if(act==="lost")setOutcome(id,"lost");else if(act==="reopen")reopen(id);else if(act==="edit")openModal(id);return;}
+  if(t){const id=t.dataset.id,act=t.dataset.act;if(act==="next")moveLead(id,1);else if(act==="back")moveLead(id,-1);else if(act==="won")setOutcome(id,"won");else if(act==="lost")setOutcome(id,"lost");else if(act==="reopen")reopen(id);else if(act==="edit")openModal(id);else if(act==="gantt")openGantt(id);return;}
   // click anywhere else on a card opens its editor — but leave links and control buttons alone
   if(e.target.closest("a,button"))return;
   const card=e.target.closest(".card");
