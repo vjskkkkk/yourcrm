@@ -480,6 +480,30 @@
   .sched-row-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
   .sched-row-val{font-family:"JetBrains Mono";font-size:12px;font-weight:600}
   .sched-row-pct{font-size:11px;color:var(--muted);font-weight:600}
+  /* schedule form */
+  .sf-lead{display:flex;flex-direction:column;gap:6px}
+  .sf-lead-row{display:flex;align-items:center;gap:10px}
+  .sf-lead-chip{display:inline-flex;align-items:center;gap:8px;background:var(--sb-active-bg);border:1px solid var(--border);border-radius:999px;padding:6px 13px;font-weight:600;font-size:13.5px;font-family:"Space Grotesk"}
+  .sf-lead-val{font-family:"JetBrains Mono";font-size:11.5px;color:var(--muted);font-weight:600}
+  .sf-lead-pick{position:relative;max-width:420px}
+  #sfLeadSearch{width:100%;border:1px solid var(--border);border-radius:9px;padding:10px 12px;background:var(--surface);color:var(--ink);outline:none}
+  #sfLeadSearch:focus{border-color:var(--accent)}
+  .sf-suggest{top:calc(100% + 4px);bottom:auto;left:0;right:0;min-width:0}
+  .sf-tasks-wrap{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+  #sfTasks{width:100%}
+  .sf-task{border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;margin-bottom:10px;background:var(--surface)}
+  .sf-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .sf-row.sf-sub{margin-left:26px;position:relative}
+  .sf-row.sf-sub::before{content:"";width:12px;height:1px;background:var(--border-strong);position:absolute;left:-18px;top:50%}
+  .sf-text{flex:1;min-width:140px;border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--surface);color:var(--ink);outline:none}
+  .sf-text:focus{border-color:var(--accent)}
+  .sf-date{border:1px solid var(--border);border-radius:8px;padding:7px 8px;background:var(--surface);color:var(--ink);outline:none;font-size:12.5px;color-scheme:light dark}
+  .sf-date:focus{border-color:var(--accent)}
+  .sf-mini{font-size:11px;color:var(--muted);padding:6px 9px;border:1px solid var(--border);border-radius:7px;flex:none}
+  .sf-mini:hover{color:var(--ink);border-color:var(--border-strong)}
+  .sf-del:hover{color:var(--lost);border-color:var(--lost)}
+  .sf-err{color:var(--lost);font-size:12.5px;min-height:16px}
+  @media (max-width:560px){.sf-row .sf-date{flex:1 1 40%} .sf-row.sf-sub{margin-left:14px} .sf-row.sf-sub::before{left:-10px;width:6px}}
 
   ::-webkit-scrollbar{height:11px;width:11px}
   ::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:8px;border:3px solid var(--canvas)} ::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-thumb-hover)}
@@ -1558,11 +1582,163 @@ function renderScheduleHub(){
   el.querySelectorAll(".sched-row").forEach(b=>b.onclick=()=>openGantt(b.dataset.lead));
 }
 function openGantt(id){currentGanttId=id;renderGanttView(id);switchView("gantt:"+id);}
-/* placeholders — replaced by the form (Phase 3) and gantt (Phase 4) */
+/* ----- schedule form (draft-based: polls can never yank it) ----- */
+function newSchedSub(){return{id:uid(),text:"",start:"",end:"",done:false};}
+function newSchedTask(){return{id:uid(),text:"",start:"",end:"",done:false,subtasks:[]};}
+let sfSuggIdx=-1,sfSuggItems=[];
 function openSchedForm(leadId,ret){
   schedFormReturn=ret||"schedule";
-  $("#schedFormView").innerHTML=`<div class="schedform-panel"><div class="tasks-head"><h2>Schedule form</h2><p>Coming in the next build step.</p></div></div>`;
+  const l=leadId?state.leads.find(x=>x.id===leadId):null;
+  schedDraft={
+    leadId:l?l.id:null,
+    editing:!!(l&&l.schedule),
+    tasks:(l&&l.schedule&&Array.isArray(l.schedule.tasks)&&l.schedule.tasks.length)
+      ?JSON.parse(JSON.stringify(l.schedule.tasks))
+      :[newSchedTask()]
+  };
+  renderSchedForm();
   switchView("schedform");
+  setTimeout(()=>{const el=schedDraft&&schedDraft.leadId?document.querySelector('#sfTasks [data-f="text"]'):$("#sfLeadSearch");if(el)el.focus();},30);
+}
+function cancelSchedForm(){
+  const r=schedFormReturn;schedDraft=null;
+  if(String(r).indexOf("gantt:")===0){openGantt(r.slice(6));}
+  else{renderScheduleHub();switchView("schedule");}
+}
+function renderSchedForm(){
+  const el=$("#schedFormView");if(!el||!schedDraft)return;
+  const l=schedDraft.leadId?state.leads.find(x=>x.id===schedDraft.leadId):null;
+  const editing=schedDraft.editing&&l;
+  el.innerHTML=`
+  <div class="schedform-panel">
+    <div class="sched-head">
+      <div><h2>${editing?"Edit schedule":"New schedule"}</h2><p>${editing?"Update the task plan — completed ticks are kept.":"Pick the project (lead), then add tasks and subtasks with dates."}</p></div>
+      <div class="sched-head-acts"><button class="btn btn-ghost" id="sfCancel">Cancel</button><button class="btn btn-primary" id="sfSave">Save &amp; view Gantt</button></div>
+    </div>
+    <div class="sched-body">
+      <div class="sf-lead">
+        <div class="ip-title">Project (lead)</div>
+        ${l?`<div class="sf-lead-row"><span class="sf-lead-chip">${esc(l.company||"—")}<span class="sf-lead-val">${fmtINR(l.value)}</span></span>${editing?"":'<button class="linkbtn" id="sfLeadChange">Change</button>'}</div>`
+           :`<div class="sf-lead-pick">
+               <input id="sfLeadSearch" type="text" placeholder="Search your leads by company…" autocomplete="off"/>
+               <div class="todo-suggest sf-suggest" id="sfLeadSuggest" style="display:none"></div>
+             </div>`}
+      </div>
+      <div class="sf-tasks-wrap">
+        <div class="ip-title">Tasks</div>
+        <div id="sfTasks"></div>
+        <button class="btn btn-ghost" id="sfAddTask">+ Add task</button>
+      </div>
+      <div class="sf-err" id="sfErr" role="alert"></div>
+    </div>
+  </div>`;
+  renderSfTasks();
+  $("#sfCancel").onclick=cancelSchedForm;
+  $("#sfSave").onclick=saveSchedForm;
+  $("#sfAddTask").onclick=()=>{
+    schedDraft.tasks.push(newSchedTask());renderSfTasks();
+    const rows=document.querySelectorAll("#sfTasks .sf-task");
+    const inp=rows[rows.length-1]&&rows[rows.length-1].querySelector('[data-f="text"]');if(inp)inp.focus();
+  };
+  const host=$("#sfTasks");
+  host.oninput=e=>{
+    const row=e.target.closest(".sf-row");if(!row)return;
+    const f=e.target.dataset.f;if(!f)return;
+    const t=schedDraft.tasks[+row.dataset.t];if(!t)return;
+    const it=row.dataset.s!=null?(t.subtasks||[])[+row.dataset.s]:t;
+    if(it)it[f]=e.target.value; // draft-only write — no re-render, focus preserved
+  };
+  host.onclick=e=>{
+    const b=e.target.closest("[data-sf]");if(!b)return;
+    const row=b.closest(".sf-row"),ti=+row.dataset.t,t=schedDraft.tasks[ti];if(!t)return;
+    if(b.dataset.sf==="addsub"){
+      (t.subtasks=t.subtasks||[]).push(newSchedSub());renderSfTasks();
+      const inp=document.querySelector(`#sfTasks .sf-row[data-t="${ti}"][data-s="${t.subtasks.length-1}"] [data-f="text"]`);if(inp)inp.focus();
+    }else{ // delete row
+      if(row.dataset.s!=null)t.subtasks.splice(+row.dataset.s,1);
+      else schedDraft.tasks.splice(ti,1);
+      renderSfTasks();
+    }
+  };
+  host.onkeydown=e=>{
+    if(e.key==="Enter"&&e.target.dataset.f==="text"){e.preventDefault();const d=e.target.closest(".sf-row").querySelector('[data-f="start"]');if(d)d.focus();}
+  };
+  if(!l){
+    const inp=$("#sfLeadSearch"),box=$("#sfLeadSuggest");
+    inp.oninput=renderSfSuggest;
+    inp.onfocus=renderSfSuggest;
+    inp.onblur=()=>setTimeout(()=>{if(box)box.style.display="none";},140);
+    inp.onkeydown=e=>{
+      if(box.style.display!=="block"||!sfSuggItems.length)return;
+      if(e.key==="ArrowDown"){e.preventDefault();sfSuggIdx=(sfSuggIdx+1)%sfSuggItems.length;paintSfSuggest();}
+      else if(e.key==="ArrowUp"){e.preventDefault();sfSuggIdx=(sfSuggIdx-1+sfSuggItems.length)%sfSuggItems.length;paintSfSuggest();}
+      else if(e.key==="Enter"){e.preventDefault();if(sfSuggIdx>=0)sfPickLead(sfSuggItems[sfSuggIdx].id);}
+      else if(e.key==="Escape"){box.style.display="none";}
+    };
+    box.onmousedown=e=>{const it=e.target.closest("[data-sg]");if(!it)return;e.preventDefault();sfPickLead(sfSuggItems[+it.dataset.sg].id);};
+  }else if(!editing){
+    const ch=$("#sfLeadChange");if(ch)ch.onclick=()=>{schedDraft.leadId=null;renderSchedForm();setTimeout(()=>{const i=$("#sfLeadSearch");if(i)i.focus();},20);};
+  }
+}
+function renderSfSuggest(){
+  const inp=$("#sfLeadSearch"),box=$("#sfLeadSuggest");if(!inp||!box)return;
+  const q=inp.value.trim().toLowerCase();
+  sfSuggItems=state.leads.filter(x=>!x.schedule&&String(x.company||"").toLowerCase().includes(q)).slice(0,8);
+  sfSuggIdx=sfSuggItems.length?0:-1;
+  box.innerHTML=sfSuggItems.length
+    ?sfSuggItems.map((x,i)=>`<div class="todo-suggest-item${i===sfSuggIdx?" active":""}" data-sg="${i}">${esc(x.company||"—")}<span class="kind">${fmtINR(x.value)}</span></div>`).join("")
+    :'<div class="todo-suggest-item" style="cursor:default;color:var(--faint)">No unscheduled leads match</div>';
+  box.style.display="block";
+}
+function paintSfSuggest(){document.querySelectorAll("#sfLeadSuggest .todo-suggest-item").forEach((el,i)=>el.classList.toggle("active",i===sfSuggIdx));}
+function sfPickLead(id){if(!schedDraft)return;schedDraft.leadId=id;renderSchedForm();setTimeout(()=>{const el=document.querySelector('#sfTasks [data-f="text"]');if(el)el.focus();},20);}
+function sfRowHTML(it,tIdx,sIdx){
+  const isSub=sIdx!=null;
+  return `<div class="sf-row${isSub?" sf-sub":""}" data-t="${tIdx}"${isSub?` data-s="${sIdx}"`:""}>
+    <input type="text" class="sf-text" data-f="text" value="${esc(it.text)}" placeholder="${isSub?"Subtask":"Task"} name"/>
+    <input type="date" class="sf-date" data-f="start" value="${esc(it.start)}" title="Start date" aria-label="Start date"/>
+    <input type="date" class="sf-date" data-f="end" value="${esc(it.end)}" title="End date" aria-label="End date"/>
+    ${isSub?"":'<button class="sf-mini" data-sf="addsub" title="Add a subtask under this task">+ Sub</button>'}
+    <button class="sf-mini sf-del" data-sf="del" title="Delete this row" aria-label="Delete row">✕</button>
+  </div>`;
+}
+function renderSfTasks(){
+  const host=$("#sfTasks");if(!host||!schedDraft)return;
+  host.innerHTML=schedDraft.tasks.length
+    ?schedDraft.tasks.map((t,ti)=>`<div class="sf-task">${sfRowHTML(t,ti)}${(t.subtasks||[]).map((s,si)=>sfRowHTML(s,ti,si)).join("")}</div>`).join("")
+    :'<div class="todo-empty">No tasks yet — add the first one below.</div>';
+}
+function sfValidate(){
+  if(!schedDraft.leadId)return{msg:"Pick the project (lead) this schedule belongs to.",sel:"#sfLeadSearch"};
+  if(!state.leads.find(x=>x.id===schedDraft.leadId))return{msg:"That lead no longer exists — pick another.",sel:"#sfLeadSearch"};
+  if(!schedDraft.tasks.length)return{msg:"Add at least one task.",sel:"#sfAddTask"};
+  for(let ti=0;ti<schedDraft.tasks.length;ti++){
+    const t=schedDraft.tasks[ti];
+    const items=[[t,ti,null]].concat((t.subtasks||[]).map((s,si)=>[s,ti,si]));
+    for(const[it,a,b]of items){
+      const rowSel=`#sfTasks .sf-row[data-t="${a}"]${b!=null?`[data-s="${b}"]`:":not([data-s])"}`;
+      const label=String(it.text||"").trim()||(b!=null?"This subtask":"This task");
+      if(!String(it.text||"").trim())return{msg:"Every task and subtask needs a name.",sel:rowSel+' [data-f="text"]'};
+      if(!it.start)return{msg:`"${label}" needs a start date.`,sel:rowSel+' [data-f="start"]'};
+      if(!it.end)return{msg:`"${label}" needs an end date.`,sel:rowSel+' [data-f="end"]'};
+      if(it.end<it.start)return{msg:`"${label}" ends before it starts.`,sel:rowSel+' [data-f="end"]'}; // YYYY-MM-DD string compare is safe
+    }
+  }
+  return null;
+}
+function saveSchedForm(){
+  const err=sfValidate(),eEl=$("#sfErr");
+  if(err){eEl.textContent=err.msg;const f=document.querySelector(err.sel);if(f&&f.focus)f.focus();return;}
+  eEl.textContent="";
+  const l=state.leads.find(x=>x.id===schedDraft.leadId);
+  const now=new Date().toISOString();
+  const tasks=JSON.parse(JSON.stringify(schedDraft.tasks));
+  tasks.forEach(t=>{t.text=String(t.text).trim();(t.subtasks||[]).forEach(s=>{s.text=String(s.text).trim();});});
+  if(l.schedule)l.schedule=Object.assign({},l.schedule,{tasks,updatedAt:now});
+  else l.schedule={createdAt:now,createdBy:(state.user&&state.user.name)||todoAuthor||null,updatedAt:now,tasks};
+  schedDraft=null;
+  save();render();
+  openGantt(l.id);
 }
 function renderGanttView(id){
   $("#ganttView").innerHTML=`<div class="gantt-panel"><div class="tasks-head"><h2>Gantt</h2><p>Coming in the next build step.</p></div></div>`;
