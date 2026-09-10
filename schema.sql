@@ -38,3 +38,56 @@ CREATE TABLE IF NOT EXISTS projects (
 );
 
 INSERT OR IGNORE INTO projects (id, data, updated_at) VALUES (1, '[]', '');
+
+-- Team chat (Halls -> Rooms -> Messages). Unlike the blob tables above, chat is
+-- modelled relationally: messages grow without bound and arrive concurrently, so
+-- each message is its own INSERTed row (a single-row JSON blob would clobber
+-- concurrent messages and bloat). Halls/rooms/membership are relational too, for
+-- clean SQL access-control. All ids are uid()-style strings; timestamps are ISO
+-- strings (they sort lexicographically, so unread uses a plain `>` comparison).
+CREATE TABLE IF NOT EXISTS chat_halls (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  position   INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT '',
+  created_by TEXT
+);
+
+CREATE TABLE IF NOT EXISTS chat_rooms (
+  id          TEXT PRIMARY KEY,
+  hall_id     TEXT NOT NULL,
+  name        TEXT NOT NULL,
+  is_private  INTEGER NOT NULL DEFAULT 0,   -- 0 = open to all, 1 = members only
+  linked_type TEXT,                         -- optional: 'lead' | 'project'
+  linked_id   TEXT,                         -- optional: id of the linked record
+  position    INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL DEFAULT '',
+  created_by  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_rooms_hall ON chat_rooms (hall_id);
+
+-- Membership for private rooms (open rooms ignore this table).
+CREATE TABLE IF NOT EXISTS chat_room_members (
+  room_id TEXT NOT NULL,
+  email   TEXT NOT NULL,                    -- lowercased, matches users.email
+  PRIMARY KEY (room_id, email)
+);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id           TEXT PRIMARY KEY,
+  room_id      TEXT NOT NULL,
+  author_email TEXT NOT NULL,
+  author_name  TEXT,                        -- snapshot; client prefers live members map
+  body         TEXT NOT NULL,
+  created_at   TEXT NOT NULL,
+  mentions     TEXT                         -- optional JSON array of mentioned names
+);
+CREATE INDEX IF NOT EXISTS idx_msg_room ON chat_messages (room_id, created_at);
+
+-- Per-user last-read marker per room, for unread counts.
+CREATE TABLE IF NOT EXISTS chat_reads (
+  email        TEXT NOT NULL,
+  room_id      TEXT NOT NULL,
+  last_read_at TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (email, room_id)
+);

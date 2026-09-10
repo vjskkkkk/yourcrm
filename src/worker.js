@@ -11,6 +11,8 @@
  *   - DB     : D1 database
  *              - board/todos/projects: single-row JSON-blob tables
  *              - users: one row per account (PBKDF2-hashed passwords)
+ *              - chat_*: relational chat (halls -> rooms -> messages). Unlike the
+ *                blob tables, messages are per-row INSERTs; see schema.sql.
  * Secrets (set with `wrangler secret put ...`):
  *   - APP_PASSWORD   : the signup invite code (formerly the shared login password)
  *   - SESSION_SECRET : random string used to sign session cookies
@@ -53,6 +55,9 @@ async function handleApi(request, env, path) {
     if (request.method === "GET") return getBlob(env, table);
     if (request.method === "PUT" || request.method === "POST") return putBlob(request, env, table);
     return json({ error: "method not allowed" }, 405);
+  }
+  if (path === "/api/chat" || path.startsWith("/api/chat/")) {
+    return handleChat(request, env, user, path);
   }
   return json({ error: "not found" }, 404);
 }
@@ -294,7 +299,269 @@ async function hmac(env, msg) {
   return b64url(new Uint8Array(sig));
 }
 
+/* ---------- chat (halls -> rooms -> messages) ---------- */
+// Relational, per-message INSERTs (see schema.sql). All ids are opaque strings;
+// timestamps are ISO strings that sort lexicographically, so unread uses `>`.
+
+async function handleChat(request, env, user, path) {
+  const method = request.method;
+  if (path === "/api/chat") {
+    if (method !== "GET") return json({ error: "method not allowed" }, 405);
+    return chatOverview(env, user);
+  }
+  const seg = path.slice("/api/chat/".length).split("/").filter(Boolean);
+
+  if (seg[0] === "halls") {
+    if (seg.length === 1 && method === "POST") return chatCreateHall(request, env, user);
+    if (seg.length === 2 && method === "PATCH") return chatUpdateHall(request, env, user, seg[1]);
+    if (seg.length === 2 && method === "DELETE") return chatDeleteHall(env, user, seg[1]);
+    return json({ error: "method not allowed" }, 405);
+  }
+  if (seg[0] === "messages" && seg.length === 2) {
+    if (method === "DELETE") return chatDeleteMessage(env, user, seg[1]);
+    return json({ error: "method not allowed" }, 405);
+  }
+  if (seg[0] === "rooms") {
+    if (seg.length === 1 && method === "POST") return chatCreateRoom(request, env, user);
+    if (seg.length === 2 && method === "PATCH") return chatUpdateRoom(request, env, user, seg[1]);
+    if (seg.length === 2 && method === "DELETE") return chatDeleteRoom(env, user, seg[1]);
+    if (seg.length === 3 && seg[2] === "messages" && method === "GET") return chatListMessages(request, env, user, seg[1]);
+    if (seg.length === 3 && seg[2] === "messages" && method === "POST") return chatPostMessage(request, env, user, seg[1]);
+    if (seg.length === 3 && seg[2] === "read" && method === "POST") return chatMarkRead(request, env, user, seg[1]);
+    return json({ error: "method not allowed" }, 405);
+  }
+  return json({ error: "not found" }, 404);
+}
+
+async function isAdmin(env, email) {
+  const row = await env.DB.prepare("SELECT role FROM users WHERE email = ?1").bind(email).first();
+  return !!row && row.role === "admin";
+}
+async function getRoom(env, id) {
+  return env.DB.prepare("SELECT * FROM chat_rooms WHERE id = ?1").bind(id).first();
+}
+async function canAccessRoom(env, user, room) {
+  if (!room) return false;
+  if (!room.is_private) return true;
+  if (await isAdmin(env, user.email)) return true;
+  const m = await env.DB.prepare(
+    "SELECT 1 FROM chat_room_members WHERE room_id = ?1 AND email = ?2"
+  ).bind(room.id, user.email).first();
+  return !!m;
+}
+
+async function chatOverview(env, user) {
+  const admin = await isAdmin(env, user.email);
+  const hallsRs = await env.DB.prepare(
+    "SELECT id, name, position, created_at AS createdAt FROM chat_halls ORDER BY position, created_at, name"
+  ).all();
+  // Visible rooms (admin sees all) with unread count + last-message timestamp.
+  const roomsRs = await env.DB.prepare(
+    `SELECT r.id, r.hall_id AS hallId, r.name, r.is_private AS isPrivate,
+            r.linked_type AS linkedType, r.linked_id AS linkedId,
+            (SELECT COUNT(*) FROM chat_messages m
+               WHERE m.room_id = r.id
+                 AND m.created_at > COALESCE((SELECT last_read_at FROM chat_reads
+                                              WHERE email = ?1 AND room_id = r.id), '')) AS unread,
+            (SELECT MAX(created_at) FROM chat_messages m2 WHERE m2.room_id = r.id) AS lastAt
+     FROM chat_rooms r
+     WHERE ?2 = 1 OR r.is_private = 0
+        OR r.id IN (SELECT room_id FROM chat_room_members WHERE email = ?1)
+     ORDER BY r.position, r.created_at, r.name`
+  ).bind(user.email, admin ? 1 : 0).all();
+  const rooms = (roomsRs.results || []).map((r) => ({
+    id: r.id, hallId: r.hallId, name: r.name, isPrivate: !!r.isPrivate,
+    linkedType: r.linkedType || null, linkedId: r.linkedId || null,
+    unread: Number(r.unread) || 0, lastAt: r.lastAt || null,
+  }));
+  // Admin also gets each private room's member list, to prefill room settings.
+  const members = {};
+  if (admin) {
+    const mem = (await env.DB.prepare("SELECT room_id, email FROM chat_room_members").all()).results || [];
+    mem.forEach((x) => { (members[x.room_id] = members[x.room_id] || []).push(x.email); });
+  }
+  return json({ isAdmin: admin, halls: hallsRs.results || [], rooms, members });
+}
+
+async function chatCreateHall(request, env, user) {
+  if (!(await isAdmin(env, user.email))) return json({ error: "admin only" }, 403);
+  const body = await readJson(request);
+  const name = String((body && body.name) || "").trim();
+  if (!name) return json({ error: "enter a hall name" }, 400);
+  const id = uid(), now = new Date().toISOString();
+  const posRow = await env.DB.prepare("SELECT COALESCE(MAX(position), -1) + 1 AS p FROM chat_halls").first();
+  const position = (posRow && posRow.p) || 0;
+  await env.DB.prepare(
+    "INSERT INTO chat_halls (id, name, position, created_at, created_by) VALUES (?1, ?2, ?3, ?4, ?5)"
+  ).bind(id, name, position, now, user.email).run();
+  return json({ id, name, position, createdAt: now });
+}
+async function chatUpdateHall(request, env, user, id) {
+  if (!(await isAdmin(env, user.email))) return json({ error: "admin only" }, 403);
+  const body = await readJson(request);
+  const name = String((body && body.name) || "").trim();
+  if (!name) return json({ error: "enter a hall name" }, 400);
+  await env.DB.prepare("UPDATE chat_halls SET name = ?1 WHERE id = ?2").bind(name, id).run();
+  return json({ ok: true });
+}
+async function chatDeleteHall(env, user, id) {
+  if (!(await isAdmin(env, user.email))) return json({ error: "admin only" }, 403);
+  const rooms = (await env.DB.prepare("SELECT id FROM chat_rooms WHERE hall_id = ?1").bind(id).all()).results || [];
+  for (const r of rooms) await cascadeDeleteRoom(env, r.id);
+  await env.DB.prepare("DELETE FROM chat_halls WHERE id = ?1").bind(id).run();
+  return json({ ok: true });
+}
+
+async function chatCreateRoom(request, env, user) {
+  if (!(await isAdmin(env, user.email))) return json({ error: "admin only" }, 403);
+  const body = await readJson(request);
+  const hallId = String((body && body.hallId) || "");
+  const name = String((body && body.name) || "").trim();
+  if (!name) return json({ error: "enter a room name" }, 400);
+  const hall = await env.DB.prepare("SELECT id FROM chat_halls WHERE id = ?1").bind(hallId).first();
+  if (!hall) return json({ error: "hall not found" }, 400);
+  const isPrivate = !!(body && body.isPrivate);
+  const linkedType = body && body.linkedType ? String(body.linkedType) : null;
+  const linkedId = body && body.linkedId ? String(body.linkedId) : null;
+  const id = uid(), now = new Date().toISOString();
+  const posRow = await env.DB.prepare(
+    "SELECT COALESCE(MAX(position), -1) + 1 AS p FROM chat_rooms WHERE hall_id = ?1"
+  ).bind(hallId).first();
+  const position = (posRow && posRow.p) || 0;
+  await env.DB.prepare(
+    "INSERT INTO chat_rooms (id, hall_id, name, is_private, linked_type, linked_id, position, created_at, created_by) " +
+      "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"
+  ).bind(id, hallId, name, isPrivate ? 1 : 0, linkedType, linkedId, position, now, user.email).run();
+  if (isPrivate) await setRoomMembers(env, id, (body && body.members) || []);
+  return json({ id, hallId, name, isPrivate, linkedType, linkedId });
+}
+async function chatUpdateRoom(request, env, user, id) {
+  if (!(await isAdmin(env, user.email))) return json({ error: "admin only" }, 403);
+  const room = await getRoom(env, id);
+  if (!room) return json({ error: "room not found" }, 404);
+  const body = await readJson(request);
+  const name = body && body.name != null ? String(body.name).trim() : room.name;
+  if (!name) return json({ error: "enter a room name" }, 400);
+  const isPrivate = body && body.isPrivate != null ? !!body.isPrivate : !!room.is_private;
+  const linkedType = body && "linkedType" in body ? (body.linkedType || null) : room.linked_type;
+  const linkedId = body && "linkedId" in body ? (body.linkedId || null) : room.linked_id;
+  await env.DB.prepare(
+    "UPDATE chat_rooms SET name = ?1, is_private = ?2, linked_type = ?3, linked_id = ?4 WHERE id = ?5"
+  ).bind(name, isPrivate ? 1 : 0, linkedType, linkedId, id).run();
+  if (!isPrivate) await env.DB.prepare("DELETE FROM chat_room_members WHERE room_id = ?1").bind(id).run();
+  else if (body && Array.isArray(body.members)) await setRoomMembers(env, id, body.members);
+  return json({ ok: true });
+}
+async function chatDeleteRoom(env, user, id) {
+  if (!(await isAdmin(env, user.email))) return json({ error: "admin only" }, 403);
+  await cascadeDeleteRoom(env, id);
+  return json({ ok: true });
+}
+async function setRoomMembers(env, roomId, emails) {
+  const clean = [...new Set((emails || []).map((e) => String(e).trim().toLowerCase()).filter(Boolean))];
+  await env.DB.prepare("DELETE FROM chat_room_members WHERE room_id = ?1").bind(roomId).run();
+  if (!clean.length) return;
+  await env.DB.batch(
+    clean.map((e) =>
+      env.DB.prepare("INSERT OR IGNORE INTO chat_room_members (room_id, email) VALUES (?1, ?2)").bind(roomId, e)
+    )
+  );
+}
+async function cascadeDeleteRoom(env, roomId) {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM chat_messages WHERE room_id = ?1").bind(roomId),
+    env.DB.prepare("DELETE FROM chat_reads WHERE room_id = ?1").bind(roomId),
+    env.DB.prepare("DELETE FROM chat_room_members WHERE room_id = ?1").bind(roomId),
+    env.DB.prepare("DELETE FROM chat_rooms WHERE id = ?1").bind(roomId),
+  ]);
+}
+
+async function chatListMessages(request, env, user, roomId) {
+  const room = await getRoom(env, roomId);
+  if (!(await canAccessRoom(env, user, room))) return json({ error: "forbidden" }, 403);
+  const params = new URL(request.url).searchParams;
+  const after = params.get("after"), before = params.get("before");
+  let limit = Number(params.get("limit")) || 50;
+  if (limit > 200) limit = 200;
+  if (after) {
+    // Incremental poll: strictly newer than `after`, ascending.
+    const rs = await env.DB.prepare(
+      "SELECT * FROM chat_messages WHERE room_id = ?1 AND created_at > ?2 ORDER BY created_at ASC LIMIT ?3"
+    ).bind(roomId, after, limit).all();
+    return json({ messages: (rs.results || []).map(mapMsg), hasMore: false });
+  }
+  // Newest page (optionally older than `before`); fetch one extra to detect more.
+  const rs = before
+    ? await env.DB.prepare(
+        "SELECT * FROM chat_messages WHERE room_id = ?1 AND created_at < ?2 ORDER BY created_at DESC LIMIT ?3"
+      ).bind(roomId, before, limit + 1).all()
+    : await env.DB.prepare(
+        "SELECT * FROM chat_messages WHERE room_id = ?1 ORDER BY created_at DESC LIMIT ?2"
+      ).bind(roomId, limit + 1).all();
+  let rows = rs.results || [];
+  const hasMore = rows.length > limit;
+  if (hasMore) rows = rows.slice(0, limit);
+  rows.reverse(); // return ascending for direct render
+  return json({ messages: rows.map(mapMsg), hasMore });
+}
+async function chatPostMessage(request, env, user, roomId) {
+  const room = await getRoom(env, roomId);
+  if (!(await canAccessRoom(env, user, room))) return json({ error: "forbidden" }, 403);
+  const body = await readJson(request);
+  const text = String((body && body.body) || "").trim();
+  if (!text) return json({ error: "empty message" }, 400);
+  if (text.length > 5000) return json({ error: "message too long" }, 400);
+  const mentions = Array.isArray(body && body.mentions) ? body.mentions.map(String).slice(0, 30) : [];
+  const urow = await env.DB.prepare("SELECT name FROM users WHERE email = ?1").bind(user.email).first();
+  const authorName = (urow && urow.name) || null;
+  const id = uid(), now = new Date().toISOString();
+  await env.DB.prepare(
+    "INSERT INTO chat_messages (id, room_id, author_email, author_name, body, created_at, mentions) " +
+      "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"
+  ).bind(id, roomId, user.email, authorName, text, now, mentions.length ? JSON.stringify(mentions) : null).run();
+  await markRead(env, user.email, roomId, now); // sender is caught up
+  return json({ message: { id, roomId, authorEmail: user.email, authorName, body: text, createdAt: now, mentions } });
+}
+async function chatDeleteMessage(env, user, id) {
+  const m = await env.DB.prepare("SELECT author_email FROM chat_messages WHERE id = ?1").bind(id).first();
+  if (!m) return json({ error: "not found" }, 404);
+  if (m.author_email !== user.email && !(await isAdmin(env, user.email))) return json({ error: "forbidden" }, 403);
+  await env.DB.prepare("DELETE FROM chat_messages WHERE id = ?1").bind(id).run();
+  return json({ ok: true });
+}
+async function chatMarkRead(request, env, user, roomId) {
+  const room = await getRoom(env, roomId);
+  if (!(await canAccessRoom(env, user, room))) return json({ error: "forbidden" }, 403);
+  const body = await readJson(request).catch(() => null);
+  const at = (body && body.at && String(body.at)) || new Date().toISOString();
+  await markRead(env, user.email, roomId, at);
+  return json({ ok: true });
+}
+async function markRead(env, email, roomId, at) {
+  // Never move the marker backwards (older `at` than stored is a no-op).
+  await env.DB.prepare(
+    "INSERT INTO chat_reads (email, room_id, last_read_at) VALUES (?1, ?2, ?3) " +
+      "ON CONFLICT(email, room_id) DO UPDATE SET last_read_at = MAX(last_read_at, ?3)"
+  ).bind(email, roomId, at).run();
+}
+function mapMsg(m) {
+  return {
+    id: m.id, roomId: m.room_id, authorEmail: m.author_email, authorName: m.author_name,
+    body: m.body, createdAt: m.created_at, mentions: m.mentions ? safeParse(m.mentions, []) : [],
+  };
+}
+
 /* ---------- helpers ---------- */
+async function readJson(request) {
+  try { return await request.json(); } catch (e) { return null; }
+}
+function safeParse(s, fallback) {
+  try { return JSON.parse(s); } catch (e) { return fallback; }
+}
+function uid() {
+  return (crypto.randomUUID && crypto.randomUUID()) ||
+    Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+}
 function timingSafeEqual(a, b) {
   a = String(a);
   b = String(b);
