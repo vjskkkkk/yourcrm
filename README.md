@@ -1,14 +1,14 @@
 # yourcrm — Kanban pipeline CRM
 
-A single-user Kanban CRM (12-stage sales pipeline) you can open from **any device**
+A single-user Kanban CRM (9-stage sales pipeline) you can open from **any device**
 — phone, tablet, laptop — with one shared password. Data lives in a Cloudflare D1
 database; the board UI and API are served from one Cloudflare Worker.
 
 ```
-public/index.html   the board UI (login + Kanban + live refresh)
-src/worker.js        API: /api/login, /api/logout, /api/leads (GET/PUT) on D1
+public/index.html   the board UI (login + Kanban + live refresh + chat)
+src/worker.js        API: auth, /api/leads|todos|projects (blobs), /api/chat (relational) on D1
 wrangler.toml        Cloudflare config (Worker + static assets + D1 binding)
-schema.sql           D1 table
+schema.sql           D1 tables (board/todos/projects/users blobs + relational chat_* tables)
 server.py            optional: run the board locally with no auth (python server.py)
 ```
 
@@ -60,7 +60,15 @@ screen for an app-like icon.
 
 - **Edit anywhere.** Changes save to the cloud instantly; other open devices pick
   them up within ~8 seconds (or hit **Reload**).
+- **Team chat.** The **Chat** sidebar item (cloud sign-in only) holds *halls*
+  (e.g. "Project Execution"), each with *rooms*. The admin (the first account to
+  sign up) creates halls/rooms, marks each room open or private, and manages
+  private-room membership. Messages support `@mentions`; authors can delete their
+  own, the admin can delete any message or room.
 - **Redeploy after UI changes:** `npx wrangler deploy`.
+- **After pulling a schema change** (e.g. the chat tables), re-run
+  `npm run db:init` once against the remote DB — it uses `CREATE TABLE IF NOT
+  EXISTS`, so it's safe to run repeatedly and won't touch existing data.
 - **Change your password later:** `npx wrangler secret put APP_PASSWORD` (existing
   sessions stay valid until they expire; rotate `SESSION_SECRET` to force re-login).
 - **Back up your data:** `npm run db:dump` prints the full leads JSON. The board's

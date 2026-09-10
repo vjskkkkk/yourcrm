@@ -84,6 +84,7 @@
   html[data-theme="dark"] .sidebar,
   html[data-theme="dark"] .modal,
   html[data-theme="dark"] .card,
+  html[data-theme="dark"] .chat-shell,
   html[data-theme="dark"] .todo-suggest{
     -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur);
   }
@@ -106,6 +107,7 @@
     html[data-theme="dark"] .sched-panel,
     html[data-theme="dark"] .schedform-panel,
     html[data-theme="dark"] .gantt-panel,
+    html[data-theme="dark"] .chat-shell,
     html[data-theme="dark"] .ip-card{background-color:#15151C}
   }
   *{box-sizing:border-box}
@@ -364,6 +366,7 @@
   .field textarea{resize:vertical;min-height:62px;line-height:1.45}
   .modal-foot{display:flex;align-items:center;gap:10px;padding:14px 20px 18px;border-top:1px solid var(--border)}
   .del{color:var(--lost);font-size:12.5px;font-weight:500;padding:8px 10px;border-radius:7px;margin-right:auto} .del:hover{background:var(--del-hover-bg)}
+  .arch{color:var(--muted);font-size:12.5px;font-weight:500;padding:8px 10px;border-radius:7px} .arch:hover{background:var(--sb-active-bg);color:var(--ink)}
   .err{grid-column:1/-1;color:var(--lost);font-size:12px;margin-top:-4px;display:none}
 
   /* ---------- tasks view (shared to-do list) ---------- */
@@ -540,6 +543,79 @@
   .g-today{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);left:calc(var(--gantt-label) + var(--day-w)*var(--today-idx) + var(--day-w)/2);z-index:3;pointer-events:none}
   .g-today-chip{position:absolute;top:2px;left:calc(var(--gantt-label) + var(--day-w)*var(--today-idx) + var(--day-w)/2 + 5px);font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);z-index:3;pointer-events:none}
 
+  /* ---------- chat (halls / rooms / messages) ---------- */
+  .chat-shell{display:grid;grid-template-columns:264px 1fr;flex:1;min-height:0;width:100%;max-width:1240px;margin:16px auto;background:var(--panel-bg);border:1px solid var(--border);border-radius:var(--panel-radius);box-shadow:var(--shadow);overflow:hidden}
+  @media (max-width:780px){.chat-shell{margin:0;border-radius:0;border-left:none;border-right:none;grid-template-columns:1fr}}
+  .chat-rail{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--border);overflow-y:auto}
+  .chat-rail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 14px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--panel-bg);z-index:1}
+  .chat-rail-head h2{font-family:"Space Grotesk";font-size:16px;margin:0;font-weight:600}
+  .chat-halls{padding:10px 8px 14px;display:flex;flex-direction:column;gap:14px}
+  .chat-empty-rail,.chat-norooms{font-size:12px;color:var(--faint);padding:6px 10px;line-height:1.5}
+  .chat-hall-head{display:flex;align-items:center;gap:6px;padding:2px 8px 4px}
+  .chat-hall-name{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chat-hall-acts{display:flex;gap:1px;opacity:0;transition:.12s}
+  .chat-hall:hover .chat-hall-acts,.chat-hall-acts:focus-within{opacity:1}
+  .chat-icon{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--muted);font-size:13px;line-height:1}
+  .chat-icon:hover{background:var(--nav-hover-bg);color:var(--ink)}
+  .chat-rooms{display:flex;flex-direction:column;gap:1px}
+  .chat-room{display:flex;align-items:center;gap:7px;padding:8px 10px;border-radius:8px;color:var(--muted);text-align:left;font-size:13.5px;font-weight:500;transition:.12s}
+  .chat-room:hover{background:var(--nav-hover-bg);color:var(--ink)}
+  .chat-room.active{background:var(--sb-active-bg);color:var(--ink);font-weight:600}
+  .chat-hash{color:var(--faint);font-weight:600;flex:none}
+  .chat-room-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chat-lock{width:12px;height:12px;color:var(--faint);flex:none}
+  .chat-unread{margin-left:auto;background:var(--accent);color:#fff;font-size:10.5px;font-weight:700;border-radius:9px;padding:1px 7px;min-width:18px;text-align:center;flex:none}
+  .chat-main{display:flex;flex-direction:column;min-height:0;min-width:0}
+  .chat-main-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);flex:none}
+  .chat-back{display:none;width:34px;height:34px;border-radius:8px;place-items:center;color:var(--muted);flex:none}
+  .chat-back:hover{background:var(--nav-hover-bg);color:var(--ink)} .chat-back svg{width:18px;height:18px}
+  .chat-title{flex:1;min-width:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .chat-title-name{font-family:"Space Grotesk";font-size:16px;font-weight:600;display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52vw}
+  .chat-title-name svg{width:14px;height:14px;color:var(--faint);flex:none}
+  .chat-link{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;color:var(--accent-deep);background:var(--prio-wash);border:1px solid var(--accent);border-radius:999px;padding:3px 10px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chat-link:hover{background:var(--accent);color:#fff}
+  .chat-head-acts{display:flex;gap:8px;flex:none}
+  .chat-msgs{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:11px;min-height:0}
+  .chat-loading,.chat-nomsg{color:var(--faint);font-size:13px;text-align:center;padding:24px;margin:auto}
+  .chat-more{align-self:center;font-size:12px;color:var(--accent-deep);border:1px solid var(--border);border-radius:999px;padding:5px 14px;margin-bottom:4px}
+  .chat-more:hover{border-color:var(--accent)}
+  .chat-daysep{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:11px;font-weight:600;margin:4px 0}
+  .chat-daysep span{flex:none}
+  .chat-daysep::before,.chat-daysep::after{content:"";flex:1;height:1px;background:var(--border)}
+  .chat-msg{display:flex;gap:10px;align-items:flex-start}
+  .chat-msg .avatar{width:32px;height:32px;font-size:12px;margin-top:2px}
+  .chat-msg-main{flex:1;min-width:0}
+  .chat-msg-top{display:flex;align-items:baseline;gap:8px}
+  .chat-msg-author{font-weight:600;font-size:13px}
+  .chat-msg-when{font-size:10.5px;color:var(--faint);font-family:"JetBrains Mono"}
+  .chat-msg-state{font-size:10.5px;color:var(--faint)} .chat-msg-state.failed{color:var(--lost);font-weight:600}
+  .chat-msg.pending{opacity:.6}
+  .chat-msg-del{margin-left:auto;width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:var(--faint);opacity:0;transition:.12s;flex:none}
+  .chat-msg:hover .chat-msg-del{opacity:1} .chat-msg-del:hover{color:var(--lost);background:var(--del-hover-bg)} .chat-msg-del svg{width:13px;height:13px}
+  .chat-msg-text{font-size:13.5px;line-height:1.5;color:var(--ink);word-break:break-word;margin-top:2px}
+  .chat-mention{color:var(--accent-deep);font-weight:600}
+  .chat-mention.hit{background:var(--prio-wash);border-radius:4px;padding:0 3px}
+  .chat-compose{border-top:1px solid var(--border);padding:12px 16px;display:flex;gap:8px;align-items:flex-end;position:relative;flex:none}
+  .chat-input{flex:1;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface);color:var(--ink);outline:none;resize:none;line-height:1.45;max-height:120px;font-size:14px}
+  .chat-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(232,115,12,.12)}
+  .chat-suggest{left:16px;right:auto;bottom:calc(100% - 6px);min-width:220px;max-width:320px}
+  .chat-blank{display:grid;place-items:center;height:100%;text-align:center;padding:30px}
+  .chat-blank-box{max-width:340px}
+  .chat-blank-box .ic{width:52px;height:52px;border-radius:14px;background:var(--icon-bg);border:1px solid var(--border);display:grid;place-items:center;margin:0 auto 14px;color:var(--accent)}
+  .chat-blank-box .ic svg{width:26px;height:26px}
+  .chat-blank-box h2{font-family:"Space Grotesk";font-size:19px;margin:0 0 8px}
+  .chat-blank-box p{color:var(--muted);line-height:1.55;margin:0}
+  .chat-members{display:flex;flex-direction:column;gap:2px;max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:9px;padding:6px}
+  .chat-mcheck{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:7px;font-size:13px;cursor:pointer}
+  .chat-mcheck:hover{background:var(--canvas)} .chat-mcheck input{width:16px;height:16px;accent-color:var(--accent);flex:none}
+  .chat-mmail{color:var(--faint);font-size:11px}
+  @media (max-width:780px){
+    .chat-shell[data-pane="rail"] .chat-main{display:none}
+    .chat-shell[data-pane="room"] .chat-rail{display:none}
+    .chat-back{display:grid}
+    .chat-title-name{max-width:60vw}
+  }
+
   ::-webkit-scrollbar{height:11px;width:11px}
   ::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:8px;border:3px solid var(--canvas)} ::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-thumb-hover)}
   @media (max-width:560px){ .modal-body{grid-template-columns:1fr}
@@ -578,6 +654,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
       Tasks<span class="sb-badge" id="sbTaskBadge" style="display:none">0</span>
     </button>
+    <button class="sb-item" data-view="chat" id="sbChatItem" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+      Chat<span class="sb-badge" id="sbChatBadge" style="display:none">0</span>
+    </button>
     <button class="sb-item" data-view="settings">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       Settings
@@ -612,6 +692,7 @@
   </nav>
   <div class="filters">
     <button class="chip" id="prioFilter" data-on="false" title="Show only priority leads, across all stages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>Priority</button>
+    <button class="chip" id="archiveFilter" data-on="false" title="Show archived leads — they stay out of the pipeline value"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="5" rx="1"/><path d="M4.5 9v10a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/></svg>Archive</button>
   </div>
   <label class="search">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -699,6 +780,7 @@
 <section class="view" id="scheduleView" hidden></section>
 <section class="view" id="ganttView" hidden></section>
 <section class="view" id="schedFormView" hidden></section>
+<section class="view" id="chatView" hidden></section>
 </div><!-- /.main -->
 
 <!-- save-failure toast -->
@@ -732,6 +814,7 @@
       <div class="err" id="formErr" role="alert">Company name is required.</div>
     </div>
     <div class="modal-foot">
+      <button class="arch" id="archiveBtn" style="display:none">Archive</button>
       <button class="del" id="deleteBtn" style="display:none">Delete lead</button>
       <button class="btn btn-ghost" id="cancelBtn">Cancel</button>
       <button class="btn btn-primary" id="saveBtn">Save</button>
@@ -760,24 +843,93 @@
   </div>
 </div>
 
+<!-- Hall modal (chat) -->
+<div class="overlay" id="hallOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hallModalTitle">
+    <div class="modal-head">
+      <h3 id="hallModalTitle">New hall</h3>
+      <button class="x" id="hallClose" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field full"><label for="h_name">Hall name *</label><input id="h_name" type="text" placeholder="e.g. Project Execution" autocomplete="off"/></div>
+      <div class="err" id="hallErr" role="alert">Hall name is required.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="hallCancel">Cancel</button>
+      <button class="btn btn-primary" id="hallSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Room modal (chat) -->
+<div class="overlay" id="roomOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="roomModalTitle">
+    <div class="modal-head">
+      <h3 id="roomModalTitle">New room</h3>
+      <button class="x" id="roomClose" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field full"><label for="r_name">Room name *</label><input id="r_name" type="text" placeholder="e.g. DLF — 5 Lake Park" autocomplete="off"/></div>
+      <div class="field full"><label for="r_hall">Hall</label><select id="r_hall"></select></div>
+      <div class="field full"><span class="field-label">Privacy</span><label class="prio-check"><input id="r_private" type="checkbox"/><span>Private — only added members can see it</span></label></div>
+      <div class="field"><label for="r_linktype">Link to (optional)</label><select id="r_linktype"><option value="">Nothing</option><option value="lead">A lead</option><option value="project">A project</option></select></div>
+      <div class="field"><label for="r_linkid">Which one</label><select id="r_linkid" disabled><option value="">—</option></select></div>
+      <div class="field full" id="r_membersField" style="display:none"><span class="field-label">Members</span><div class="chat-members" id="r_members"></div></div>
+      <div class="err" id="roomErr" role="alert">Room name is required.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="del" id="roomDelete" style="display:none">Delete room</button>
+      <button class="btn btn-ghost" id="roomCancel">Cancel</button>
+      <button class="btn btn-primary" id="roomSave">Save</button>
+    </div>
+  </div>
+</div>
+
 
 <script>
 const STAGES=[
  {n:1,name:"Incoming Lead",group:"Intake",v:"--g-intake"},
  {n:2,name:"Shared with Team",group:"Intake",v:"--g-intake"},
- {n:3,name:"Design & Quote Prep",group:"Design & Quote",v:"--g-design"},
- {n:4,name:"Quote Shared + Filed",group:"Design & Quote",v:"--g-design"},
- {n:5,name:"Sent to Finance",group:"Internal Approvals",v:"--g-approval"},
- {n:6,name:"Finance Review",group:"Internal Approvals",v:"--g-approval"},
- {n:7,name:"Sent to CEO",group:"Internal Approvals",v:"--g-approval"},
- {n:8,name:"CEO Approved",group:"Internal Approvals",v:"--g-approval"},
- {n:9,name:"Quote with Client",group:"Client",v:"--g-client"},
- {n:10,name:"Negotiation",group:"Client",v:"--g-client"},
- {n:11,name:"Final Revision",group:"Client",v:"--g-client"},
- {n:12,name:"Closed",group:"Closed",v:"--g-closed"},
+ {n:3,name:"Design Preparation",group:"Design & Quote",v:"--g-design"},
+ {n:4,name:"Quote Preparation",group:"Design & Quote",v:"--g-design"},
+ {n:5,name:"Quote Shared + Filed",group:"Design & Quote",v:"--g-design"},
+ {n:6,name:"Quote with Client",group:"Client",v:"--g-client"},
+ {n:7,name:"Negotiation",group:"Client",v:"--g-client"},
+ {n:8,name:"Final Revision",group:"Client",v:"--g-client"},
+ {n:9,name:"Closed",group:"Closed",v:"--g-closed"},
 ];
-const GROUPS=["Intake","Design & Quote","Internal Approvals","Client","Closed"];
-const GVAR={"Intake":"--g-intake","Design & Quote":"--g-design","Internal Approvals":"--g-approval","Client":"--g-client","Closed":"--g-closed"};
+const GROUPS=["Intake","Design & Quote","Client","Closed"];
+const GVAR={"Intake":"--g-intake","Design & Quote":"--g-design","Client":"--g-client","Closed":"--g-closed"};
+// Named anchors, so nothing below has to hard-code a stage number.
+const FINAL_STAGE=STAGES[STAGES.length-1].n;                        // Closed
+const QUOTE_STAGE=STAGES.find(s=>s.name==="Quote with Client").n;   // SLA clock stops here
+const REOPEN_STAGE=STAGES.find(s=>s.name==="Negotiation").n;        // where a reopened deal lands
+
+/* Stage model v2 — "Design & Quote Prep" split into Design Preparation + Quote
+   Preparation, and the four Internal Approvals stages (old 05-08) dropped. Leads
+   saved under v1 numbering are remapped once on load; `sv` marks a lead as done.
+   The old approval stages collapse onto "Quote Shared + Filed" — the last stage
+   that still exists before the client-facing ones. */
+const STAGE_V=2;
+const STAGE_MAP_V2={1:1,2:2,3:3,4:5,5:5,6:5,7:5,8:5,9:6,10:7,11:8,12:9};
+const LEGACY_STAGE_NAMES={"Design & Quote Prep":3,"Sent to Finance":5,"Finance Review":5,"Sent to CEO":5,"CEO Approved":5};
+function migrateStages(leads){
+  let changed=false;
+  (leads||[]).forEach(l=>{
+    if(!l||typeof l!=="object"||l.sv===STAGE_V)return;
+    l.stage=STAGE_MAP_V2[Number(l.stage)]||1;
+    l.sv=STAGE_V;changed=true;
+  });
+  return changed;
+}
+// Every path that pulls leads in from outside (cloud, file, cache) goes through
+// here, so the migration runs once wherever the data came from.
+function adoptLeads(arr){
+  state.leads=Array.isArray(arr)?arr:[];
+  if(migrateStages(state.leads)&&connected)save();
+  return state.leads;
+}
+const isArchived=l=>!!(l&&l.archived);
 
 const FSA = ('showOpenFilePicker' in window);
 const SERVED = (location.protocol === 'http:' || location.protocol === 'https:');
@@ -785,7 +937,7 @@ const LS_KEY = "pipeline_leads_cache_v1";
 const TODO_LS_KEY = "pipeline_todos_cache_v1";
 let MODE = null; // 'server' | 'fsa' | 'local'
 
-let state={leads:[],todos:[],todoFilter:null,product:"all",priorityOnly:false,search:"",ready:false,user:null,members:[],projects:[],view:"dashboard"};
+let state={leads:[],todos:[],todoFilter:null,product:"all",priorityOnly:false,archiveView:false,search:"",ready:false,user:null,members:[],projects:[],chat:{halls:[],rooms:[],isAdmin:false,members:{}},view:"dashboard"};
 let editingId=null, saveTimer=null, todoSaveTimer=null, modalReturnFocus=null;
 let fileHandle=null, connected=false;
 let todoAuthor = "";
@@ -796,10 +948,10 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>(s==null?"":String(s)).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function fmtINR(v){v=Number(v);if(!v||isNaN(v))return"—";if(v>=1e7)return"₹"+(v/1e7).toFixed(v%1e7?2:0).replace(/\.00$/,"")+" Cr";if(v>=1e5)return"₹"+(v/1e5).toFixed(v%1e5?1:0).replace(/\.0$/,"")+" L";return"₹"+v.toLocaleString("en-IN");}
 function ago(iso){if(!iso)return"";const d=(Date.now()-new Date(iso))/1000;if(d<60)return"now";if(d<3600)return Math.floor(d/60)+"m";if(d<86400)return Math.floor(d/3600)+"h";if(d<86400*30)return Math.floor(d/86400)+"d";return Math.floor(d/86400/30)+"mo";}
-const isOpen=l=>l.stage<12||(l.stage===12&&!l.outcome);
+const isOpen=l=>l.stage<FINAL_STAGE||(l.stage===FINAL_STAGE&&!l.outcome);
 
 /* ---------- creation-date SLA (tracks age from createdAt until first hitting Stage 9) ---------- */
-function stampQuoted(l){if(l&&l.stage>=9&&!l.quotedAt)l.quotedAt=new Date().toISOString();}
+function stampQuoted(l){if(l&&l.stage>=QUOTE_STAGE&&!l.quotedAt)l.quotedAt=new Date().toISOString();}
 const COMPLEXITY_THRESHOLD={"Sports Infra":2500000,"Terralux":2500000}; // value > this = Complex
 const isComplex=l=>(Number(l.value)||0)>(COMPLEXITY_THRESHOLD[l.product]??Infinity);
 const SLA_DAYS={simple:{amber:2,yellow:3,orange:4,red:5},complex:{amber:3,yellow:5,orange:6,red:8}};
@@ -812,9 +964,9 @@ function slaLevel(l){
 const CAL_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg>';
 function dateBadgeHTML(l){
   const label=new Date(l.createdAt).toLocaleDateString("en-IN",{day:"2-digit",month:"short"});
-  // stage>=9 always reads neutral — either frozen at a real quotedAt, or (for leads that reached this
+  // the quote stage onward always reads neutral — either frozen at a real quotedAt, or (for leads that reached this
   // stage before quotedAt tracking existed) simply untracked. Never guess a duration for the latter.
-  const frozen=l.stage>=9;
+  const frozen=l.stage>=QUOTE_STAGE;
   const level=frozen?"neutral":slaLevel(l);
   return `<span class="c-date date-${level}" title="Opened ${esc(label)}${frozen?" · quote stage reached":""}">${CAL_SVG}${esc(label)}</span>`;
 }
@@ -826,11 +978,11 @@ async function idbGet(k){const db=await idb();return new Promise((res,rej)=>{con
 
 /* ---------- file ops ---------- */
 async function perm(h,rw=true){const o={mode:rw?"readwrite":"read"};if((await h.queryPermission(o))==="granted")return true;if((await h.requestPermission(o))==="granted")return true;return false;}
-async function readFile(){const f=await fileHandle.getFile();const t=(await f.text()).trim();state.leads=t?JSON.parse(t):[];}
+async function readFile(){const f=await fileHandle.getFile();const t=(await f.text()).trim();adoptLeads(t?JSON.parse(t):[]);}
 async function writeFile(){const w=await fileHandle.createWritable();await w.write(JSON.stringify(state.leads,null,2));await w.close();}
 
 /* ---------- server ops (cloud or local helper — any browser, incl. phone) ---------- */
-async function serverLoad(){const r=await fetch("/api/leads",{cache:"no-store"});if(r.status===401){const e=new Error("auth");e.code=401;throw e;}if(!r.ok)throw new Error("HTTP "+r.status);state.leads=await r.json();if(!Array.isArray(state.leads))state.leads=[];}
+async function serverLoad(){const r=await fetch("/api/leads",{cache:"no-store"});if(r.status===401){const e=new Error("auth");e.code=401;throw e;}if(!r.ok)throw new Error("HTTP "+r.status);adoptLeads(await r.json());}
 async function serverSave(){const r=await fetch("/api/leads",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(state.leads,null,2)});if(r.status===401){stopPolling();showAuth("login","Your session expired — sign in again.");const e=new Error("auth");e.code=401;throw e;}if(!r.ok)throw new Error("HTTP "+r.status);}
 
 /* ---------- shared to-do list (its own D1 blob at /api/todos) ---------- */
@@ -914,13 +1066,14 @@ async function enterApp(user){
   try{await serverLoad();setSave("saved");}
   catch(e){
     if(e.code===401){showAuth("login");return;}
-    try{const t=localStorage.getItem(LS_KEY);state.leads=t?JSON.parse(t):[];}catch(_){state.leads=[];}
+    try{const t=localStorage.getItem(LS_KEY);adoptLeads(t?JSON.parse(t):[]);}catch(_){state.leads=[];}
     setSave("error");
   }
   try{await todosLoad();}catch(_){}
   try{await projectsLoad();}catch(_){}
   renderSbUser();renderSbProjects();
   membersLoad().then(renderSbMembers).catch(()=>{});
+  updateChatNav();chatLoad().catch(()=>{});
   $("#boardWrap").innerHTML='<div class="board" id="board"></div>';
   render();updateTodoBadge();startPolling();
 }
@@ -955,7 +1108,7 @@ async function logout(){try{await fetch("/api/logout",{method:"POST"});}catch(e)
 /* ---------- live refresh across devices ---------- */
 let pollTimer=null;
 let pollTick=0;
-function startPolling(){stopPolling();if(MODE!=="server")return;pollTick=0;pollTimer=setInterval(()=>{pollRefresh();pollTodos();pollProjects();if(++pollTick%8===0)membersLoad().then(renderSbMembers);},8000);}
+function startPolling(){stopPolling();if(MODE!=="server")return;pollTick=0;pollTimer=setInterval(()=>{pollRefresh();pollTodos();pollProjects();pollChat();if(++pollTick%8===0)membersLoad().then(renderSbMembers);},8000);}
 function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}}
 /* keep SLA colours/sizes advancing even with no other activity */
 setInterval(()=>{if(connected&&!$("#overlay").classList.contains("show"))renderBoard();},60000);
@@ -968,7 +1121,7 @@ async function pollRefresh(){
     if(r.status===401){stopPolling();showAuth("login","Your session expired — sign in again.");return;}
     if(!r.ok)return;
     const data=await r.json();
-    if(Array.isArray(data)&&JSON.stringify(data)!==JSON.stringify(state.leads)){state.leads=data;cache();render();refreshScheduleViews();}
+    if(Array.isArray(data)&&JSON.stringify(data)!==JSON.stringify(state.leads)){adoptLeads(data);cache();render();refreshScheduleViews();}
   }catch(e){}
 }
 
@@ -1029,7 +1182,7 @@ async function createNew(){
     fileHandle=await window.showSaveFilePicker({suggestedName:"pipeline.json",types:[{description:"Pipeline data",accept:{"application/json":[".json"]}}]});
     await idbSet("handle",fileHandle);
     if(!(await perm(fileHandle))){gateErr("Permission to write the file was not granted.");return;}
-    state.leads=[]; await writeFile(); afterConnect();
+    adoptLeads([]); await writeFile(); afterConnect();
   }catch(e){if(e.name!=="AbortError")gateErr("Couldn't create the file: "+e.message);}
 }
 async function connectExisting(){
@@ -1065,7 +1218,11 @@ async function reloadFromFile(){
 }
 
 /* ---------- render ---------- */
-function visibleLeads(){return state.leads.filter(l=>{if(state.product!=="all"&&l.product!==state.product)return false;if(state.priorityOnly&&!l.priority)return false;if(state.search){const q=state.search.toLowerCase();if(!((l.company||"").toLowerCase().includes(q)||(l.contact||"").toLowerCase().includes(q)||(l.responsible||"").toLowerCase().includes(q)))return false;}return true;});}
+function applyFilters(list){return list.filter(l=>{if(state.product!=="all"&&l.product!==state.product)return false;if(state.priorityOnly&&!l.priority)return false;if(state.search){const q=state.search.toLowerCase();if(!((l.company||"").toLowerCase().includes(q)||(l.contact||"").toLowerCase().includes(q)||(l.responsible||"").toLowerCase().includes(q)))return false;}return true;});}
+// What the board shows — the archive toggle swaps which half of the leads is on screen.
+function visibleLeads(){return applyFilters(state.leads.filter(l=>isArchived(l)===state.archiveView));}
+// What the numbers count — archived leads never contribute, whatever the board is showing.
+function activeLeads(){return applyFilters(state.leads.filter(l=>!isArchived(l)));}
 function render(){if(!connected)return;renderInfoPanel();renderBoard();}
 /* info panel: hand-rolled SVG chart + gauge (zero dependencies, theme-aware via tokens) */
 function weekStart(d){const dt=new Date(d);const day=(dt.getDay()+6)%7;dt.setDate(dt.getDate()-day);dt.setHours(0,0,0,0);return dt;}
@@ -1099,7 +1256,7 @@ function gaugeSVG(pct){
 }
 function renderInfoPanel(){
   const el=$("#infoPanel");if(!el)return;
-  const ls=visibleLeads(),open=ls.filter(isOpen),won=ls.filter(l=>l.outcome==="won"),lost=ls.filter(l=>l.outcome==="lost");
+  const ls=activeLeads(),open=ls.filter(isOpen),won=ls.filter(l=>l.outcome==="won"),lost=ls.filter(l=>l.outcome==="lost");
   const pipe=open.reduce((s,l)=>s+(Number(l.value)||0),0),wonVal=won.reduce((s,l)=>s+(Number(l.value)||0),0);
   const wr=(won.length+lost.length)?Math.round(won.length/(won.length+lost.length)*100):0;
   const openTasks=state.todos.filter(t=>!t.done).length;
@@ -1123,13 +1280,15 @@ function renderInfoPanel(){
 function monthlyReds(leads){
   const now=new Date();
   return leads.filter(l=>{
-    if(l.stage>=9&&!l.quotedAt)return false; // reached quote stage before tracking existed — no reliable data, don't guess
+    if(l.stage>=QUOTE_STAGE&&!l.quotedAt)return false; // reached quote stage before tracking existed — no reliable data, don't guess
     const c=new Date(l.createdAt);if(c.getFullYear()!==now.getFullYear()||c.getMonth()!==now.getMonth())return false;
     return slaLevel(l)==="red";
   }).length;
 }
+function toggleArchiveView(on){state.archiveView=!!on;const b=$("#archiveFilter");if(b)b.dataset.on=String(state.archiveView);render();}
 function renderBoard(){
   const wrap=$("#boardWrap");
+  if(state.archiveView&&!state.leads.some(isArchived)){wrap.innerHTML=archiveEmptyState();const b=$("#archBack");if(b)b.onclick=()=>toggleArchiveView(false);return;}
   if(state.leads.length===0){wrap.innerHTML=emptyState();const a=$("#emptyAdd"),s=$("#emptySample");if(a)a.onclick=()=>openModal();if(s)s.onclick=sampleLeads;return;}
   if(!wrap.querySelector(".board"))wrap.innerHTML='<div class="board" id="board"></div>';
   const ls=visibleLeads(),byStage={};STAGES.forEach(s=>byStage[s.n]=[]);
@@ -1151,8 +1310,9 @@ function cardHTML(l){
   const prodCls=l.product==="Terralux"?"terralux":"sports";
   const meter=STAGES.map(s=>`<span class="seg ${s.n<=l.stage?"fill":""}"></span>`).join("");
   let foot;
-  if(l.stage===12&&!l.outcome){foot=`<div class="decide"><button class="b-won" data-act="won" data-id="${l.id}">Won</button><button class="b-lost" data-act="lost" data-id="${l.id}">Lost</button></div>`;}
-  else if(l.stage===12&&l.outcome){foot=`<button class="reopen" data-act="reopen" data-id="${l.id}">Reopen deal</button>`;}
+  if(isArchived(l)){foot=`<button class="reopen" data-act="unarchive" data-id="${l.id}">Restore from archive</button>`;}
+  else if(l.stage===FINAL_STAGE&&!l.outcome){foot=`<div class="decide"><button class="b-won" data-act="won" data-id="${l.id}">Won</button><button class="b-lost" data-act="lost" data-id="${l.id}">Lost</button></div>`;}
+  else if(l.stage===FINAL_STAGE&&l.outcome){foot=`<button class="reopen" data-act="reopen" data-id="${l.id}">Reopen deal</button>`;}
   else{foot=`<div class="c-foot"><button class="nav fwd" data-act="back" data-id="${l.id}" ${l.stage<=1?"disabled":""} title="Move back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><button class="nav" data-act="next" data-id="${l.id}" title="Advance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button><button class="edit" data-act="edit" data-id="${l.id}">Edit</button><span class="ago">${ago(l.updatedAt)}</span></div>`;}
   const driveBtn=l.drive?`<a class="c-drive" href="${esc(l.drive)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></svg>Quote / design folder</a>`:"";
   const flag=l.priority?`<span class="c-flag" title="Priority"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></span>`:"";
@@ -1161,15 +1321,19 @@ function cardHTML(l){
   const ganttBtn=l.schedule?`<button class="c-gantt" data-act="gantt" data-id="${l.id}" title="Open execution schedule (Gantt)" aria-label="Open execution schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18"/><path d="M7 6h9"/><path d="M7 12h13"/><path d="M7 18h6"/></svg></button>`:"";
   return `<div class="card ${outc}${l.priority?" prio":""}" id="card-${l.id}" style="--g:var(${st.v})"><div class="c-top"><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}${ganttBtn}<span class="c-value">${fmtINR(l.value)}</span></div>${dateBadgeHTML(l)}<span class="c-prod ${prodCls}">${esc(l.product)}</span>${outcomeBadge}${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${driveBtn}<div class="meter">${meter}</div>${foot}</div>`;
 }
+function archiveEmptyState(){
+  return `<div class="center"><div class="box"><div class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="5" rx="1"/><path d="M4.5 9v10a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/></svg></div><h2>Nothing archived yet</h2><p>Archive a lead from its Edit panel to park it here. Archived leads keep their history but drop off the board and out of the pipeline value.</p><div class="acts"><button class="btn btn-primary" id="archBack">Back to the board</button></div></div></div>`;
+}
 function emptyState(){
-  return `<div class="center"><div class="box"><div class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="6" rx="1"/></svg></div><h2>Your board is empty</h2><p>Add a lead the moment it lands — email, WhatsApp, a call — and walk it across the 12 stages with one tap.</p><div class="acts"><button class="btn btn-primary" id="emptyAdd"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add your first lead</button><button class="btn btn-ghost" id="emptySample">Load sample leads</button></div></div></div>`;
+  return `<div class="center"><div class="box"><div class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="6" rx="1"/></svg></div><h2>Your board is empty</h2><p>Add a lead the moment it lands — email, WhatsApp, a call — and walk it across the ${STAGES.length} stages with one tap.</p><div class="acts"><button class="btn btn-primary" id="emptyAdd"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add your first lead</button><button class="btn btn-ghost" id="emptySample">Load sample leads</button></div></div></div>`;
 }
 
 /* ---------- actions ---------- */
 function touch(l){l.updatedAt=new Date().toISOString();}
-function moveLead(id,dir){const l=state.leads.find(x=>x.id===id);if(!l)return;l.stage=Math.max(1,Math.min(12,l.stage+dir));if(l.stage<12)l.outcome="";stampQuoted(l);touch(l);save();render();}
-function setOutcome(id,o){const l=state.leads.find(x=>x.id===id);if(!l)return;l.stage=12;l.outcome=o;stampQuoted(l);touch(l);save();render();}
-function reopen(id){const l=state.leads.find(x=>x.id===id);if(!l)return;l.outcome="";l.stage=10;stampQuoted(l);touch(l);save();render();}
+function moveLead(id,dir){const l=state.leads.find(x=>x.id===id);if(!l)return;l.stage=Math.max(1,Math.min(FINAL_STAGE,l.stage+dir));if(l.stage<FINAL_STAGE)l.outcome="";stampQuoted(l);touch(l);save();render();}
+function setOutcome(id,o){const l=state.leads.find(x=>x.id===id);if(!l)return;l.stage=FINAL_STAGE;l.outcome=o;stampQuoted(l);touch(l);save();render();}
+function setArchived(id,on){const l=state.leads.find(x=>x.id===id);if(!l)return;if(on)l.archived=true;else delete l.archived;touch(l);save();render();}
+function reopen(id){const l=state.leads.find(x=>x.id===id);if(!l)return;l.outcome="";l.stage=REOPEN_STAGE;stampQuoted(l);touch(l);save();render();}
 
 /* ---------- modal ---------- */
 function fillStageSelect(){$("#f_stage").innerHTML=STAGES.map(s=>`<option value="${s.n}">${String(s.n).padStart(2,"0")} · ${esc(s.name)} — ${esc(s.group)}</option>`).join("");}
@@ -1178,9 +1342,9 @@ function fillResponsibleList(){const names=[...new Set([...SEED_OWNERS,...state.
 function openModal(id){
   modalReturnFocus=document.activeElement;
   editingId=id||null;$("#formErr").style.display="none";fillStageSelect();fillResponsibleList();
-  if(id){const l=state.leads.find(x=>x.id===id);$("#modalTitle").textContent="Edit lead";$("#deleteBtn").style.display="block";
+  if(id){const l=state.leads.find(x=>x.id===id);$("#modalTitle").textContent="Edit lead";$("#deleteBtn").style.display="block";$("#archiveBtn").style.display="block";$("#archiveBtn").textContent=isArchived(l)?"Restore from archive":"Archive";
     $("#f_company").value=l.company||"";$("#f_product").value=l.product||"Sports Infra";$("#f_value").value=l.value||"";$("#f_contact").value=l.contact||"";$("#f_source").value=l.source||"Email";$("#f_phone").value=l.phone||"";$("#f_email").value=l.email||"";$("#f_responsible").value=l.responsible||"";$("#f_priority").checked=!!l.priority;$("#f_stage").value=l.stage||1;$("#f_drive").value=l.drive||"";$("#f_notes").value=l.notes||"";
-  }else{$("#modalTitle").textContent="Add lead";$("#deleteBtn").style.display="none";
+  }else{$("#modalTitle").textContent="Add lead";$("#deleteBtn").style.display="none";$("#archiveBtn").style.display="none";
     ["f_company","f_value","f_contact","f_phone","f_email","f_responsible","f_drive","f_notes"].forEach(i=>$("#"+i).value="");$("#f_priority").checked=false;$("#f_product").value=state.product!=="all"?state.product:"Sports Infra";$("#f_source").value="Email";$("#f_stage").value=1;}
   $("#overlay").classList.add("show");setTimeout(()=>$("#f_company").focus(),30);
 }
@@ -1189,8 +1353,8 @@ function saveLead(){
   const company=$("#f_company").value.trim();
   if(!company){$("#formErr").style.display="block";$("#f_company").focus();return;}
   const data={company,product:$("#f_product").value,value:Number($("#f_value").value)||0,contact:$("#f_contact").value.trim(),source:$("#f_source").value,phone:$("#f_phone").value.trim(),email:$("#f_email").value.trim(),responsible:$("#f_responsible").value.trim(),priority:$("#f_priority").checked,stage:Number($("#f_stage").value)||1,drive:$("#f_drive").value.trim(),notes:$("#f_notes").value.trim()};
-  if(editingId){const l=state.leads.find(x=>x.id===editingId);Object.assign(l,data);if(l.stage<12)l.outcome="";stampQuoted(l);touch(l);}
-  else{const l={id:uid(),outcome:"",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),...data};stampQuoted(l);state.leads.push(l);}
+  if(editingId){const l=state.leads.find(x=>x.id===editingId);Object.assign(l,data);if(l.stage<FINAL_STAGE)l.outcome="";stampQuoted(l);touch(l);}
+  else{const l={id:uid(),sv:STAGE_V,outcome:"",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),...data};stampQuoted(l);state.leads.push(l);}
   save();closeModal();render();
 }
 function deleteLead(){if(!editingId)return;if(!confirm("Delete this lead permanently?"))return;state.leads=state.leads.filter(x=>x.id!==editingId);save();closeModal();render();}
@@ -1199,7 +1363,7 @@ function deleteLead(){if(!editingId)return;if(!confirm("Delete this lead permane
 /* NOTE: CSV uses a fixed column list — lead.schedule (execution plans) is NOT included,
    so a CSV export/import round-trip drops schedules. Use Export→shift-click (JSON) for full backups. */
 function exportCSV(){
-  const cols=["company","product","value","stage","outcome","priority","responsible","contact","source","phone","email","drive","notes","createdAt","updatedAt","quotedAt"];
+  const cols=["company","product","value","stage","outcome","archived","priority","responsible","contact","source","phone","email","drive","notes","createdAt","updatedAt","quotedAt"];
   const rows=[cols.join(",")];
   state.leads.forEach(l=>{rows.push(cols.map(c=>{let v=c==="stage"?(STAGES.find(s=>s.n===l.stage)||{}).name:l[c];v=v==null?"":String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(","));});
   download(rows.join("\n"),"pipeline_"+new Date().toISOString().slice(0,10)+".csv","text/csv");
@@ -1215,9 +1379,12 @@ function handleImport(file){
       else{leads=JSON.parse(r.result);}
       if(!Array.isArray(leads))throw new Error("File doesn't contain a list of leads.");
       if(!confirm("Import "+leads.length+" leads? This replaces what's currently on the board."))return;
-      state.leads=leads.map(l=>({id:l.id||uid(),outcome:l.outcome||"",createdAt:l.createdAt||new Date().toISOString(),updatedAt:l.updatedAt||new Date().toISOString(),company:l.company||"",product:l.product||"Sports Infra",value:Number(l.value)||0,responsible:l.responsible||"",priority:l.priority===true||String(l.priority).toLowerCase()==="true",contact:l.contact||"",source:l.source||"",phone:l.phone||"",email:l.email||"",stage:Number(l.stage)||stageFromName(l.stage)||1,drive:l.drive||"",notes:l.notes||"",quotedAt:l.quotedAt||null,
+      adoptLeads(leads.map(l=>({id:l.id||uid(),outcome:l.outcome||"",createdAt:l.createdAt||new Date().toISOString(),updatedAt:l.updatedAt||new Date().toISOString(),company:l.company||"",product:l.product||"Sports Infra",value:Number(l.value)||0,responsible:l.responsible||"",priority:l.priority===true||String(l.priority).toLowerCase()==="true",contact:l.contact||"",source:l.source||"",phone:l.phone||"",email:l.email||"",stage:Number(l.stage)||stageFromName(l.stage)||1,drive:l.drive||"",notes:l.notes||"",quotedAt:l.quotedAt||null,
+        // a backup written before the stage split carries no `sv`, so adoptLeads remaps it
+        ...(Number(l.sv)?{sv:Number(l.sv)}:{}),
+        ...(l.archived===true||String(l.archived).toLowerCase()==="true"?{archived:true}:{}),
         // execution schedules survive JSON round-trips (CSV has no schedule column)
-        ...(l.schedule&&typeof l.schedule==="object"&&Array.isArray(l.schedule.tasks)?{schedule:l.schedule}:{})}));
+        ...(l.schedule&&typeof l.schedule==="object"&&Array.isArray(l.schedule.tasks)?{schedule:l.schedule}:{})})));
       save();render();
     }catch(e){
       const msg=(e instanceof SyntaxError)
@@ -1228,23 +1395,23 @@ function handleImport(file){
   };
   r.readAsText(file);
 }
-function stageFromName(n){const s=STAGES.find(s=>s.name===n);return s?s.n:0;}
+function stageFromName(n){const s=STAGES.find(s=>s.name===n);return s?s.n:(LEGACY_STAGE_NAMES[n]||0);}
 function parseCSV(txt){
   const lines=txt.split(/\r?\n/).filter(x=>x.length);const head=splitCSV(lines[0]);
-  return lines.slice(1).map(line=>{const c=splitCSV(line);const o={};head.forEach((h,i)=>o[h]=c[i]);if(o.stage&&isNaN(Number(o.stage)))o.stage=stageFromName(o.stage)||1;return o;});
+  return lines.slice(1).map(line=>{const c=splitCSV(line);const o={};head.forEach((h,i)=>o[h]=c[i]);if(o.stage&&isNaN(Number(o.stage))){o.stage=stageFromName(o.stage)||1;o.sv=STAGE_V;}return o;});
 }
 function splitCSV(line){const out=[];let cur="",q=false;for(let i=0;i<line.length;i++){const ch=line[i];if(q){if(ch==='"'){if(line[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}else{if(ch===','){out.push(cur);cur="";}else if(ch==='"')q=true;else cur+=ch;}}out.push(cur);return out;}
 
 /* ---------- sample ---------- */
 function sampleLeads(){
-  const now=Date.now();const mk=(o,d)=>({id:uid(),outcome:o.outcome||"",createdAt:new Date(now-86400000*(d+4)).toISOString(),updatedAt:new Date(now-86400000*d).toISOString(),...o});
+  const now=Date.now();const mk=(o,d)=>({id:uid(),sv:STAGE_V,outcome:o.outcome||"",createdAt:new Date(now-86400000*(d+4)).toISOString(),updatedAt:new Date(now-86400000*d).toISOString(),...o});
   state.leads=[
-    mk({company:"DLF — 5 Lake Park",product:"Terralux",value:8200000,contact:"Mr. Gupta",source:"Email",stage:4,notes:"Mock-up approved, quote filed in Drive. Awaiting finance sign-off."},2),
-    mk({company:"GIIS Bannerghatta",product:"Sports Infra",value:14500000,contact:"Navlesh ji",source:"Referral",stage:10,notes:"Negotiating on track + field scope. Discount expected."},1),
-    mk({company:"Brigade Group — Clubhouse",product:"Terralux",value:3600000,contact:"Tapan ji",source:"WhatsApp",stage:6,notes:"Finance reviewing EPDM colour upgrade cost."},3),
-    mk({company:"Prestige — Padel Court",product:"Sports Infra",value:5200000,contact:"Mr. Biyoung",source:"Call",stage:9,notes:"Quote shared. Client comparing FIP-standard options."},0),
-    mk({company:"Embassy Sports Arena",product:"Sports Infra",value:11000000,contact:"",source:"Tender",stage:12,outcome:"won",notes:"Order closed. PO received."},6),
-    mk({company:"Sobha — Landscape Studio",product:"Terralux",value:1900000,contact:"",source:"Website",stage:12,outcome:"lost",notes:"Lost on price to local resin supplier."},9),
+    mk({company:"DLF — 5 Lake Park",product:"Terralux",value:8200000,contact:"Mr. Gupta",source:"Email",stage:5,notes:"Mock-up approved, quote filed in Drive. Sending to the client this week."},2),
+    mk({company:"GIIS Bannerghatta",product:"Sports Infra",value:14500000,contact:"Navlesh ji",source:"Referral",stage:7,notes:"Negotiating on track + field scope. Discount expected."},1),
+    mk({company:"Brigade Group — Clubhouse",product:"Terralux",value:3600000,contact:"Tapan ji",source:"WhatsApp",stage:4,notes:"Costing the EPDM colour upgrade before the quote goes out."},3),
+    mk({company:"Prestige — Padel Court",product:"Sports Infra",value:5200000,contact:"Mr. Biyoung",source:"Call",stage:6,notes:"Quote shared. Client comparing FIP-standard options."},0),
+    mk({company:"Embassy Sports Arena",product:"Sports Infra",value:11000000,contact:"",source:"Tender",stage:9,outcome:"won",notes:"Order closed. PO received."},6),
+    mk({company:"Sobha — Landscape Studio",product:"Terralux",value:1900000,contact:"",source:"Website",stage:9,outcome:"lost",notes:"Lost on price to local resin supplier."},9),
     mk({company:"Hockey Ground (Karnataka)",product:"Sports Infra",value:6700000,contact:"",source:"Tender",stage:2,notes:"Govt tender. Specs translated, prepping design brief."},0),
   ];
   save();render();
@@ -1346,8 +1513,9 @@ function jumpToLead(id){
   const show=()=>{const el=document.getElementById("card-"+id);if(!el)return false;el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash");return true;};
   if(show())return;
   // the card may be hidden by an active filter — clear filters and retry
-  state.product="all";state.priorityOnly=false;state.search="";
+  state.product="all";state.priorityOnly=false;state.search="";state.archiveView=false;
   const sb=$("#search");if(sb)sb.value="";const pf=$("#prioFilter");if(pf)pf.dataset.on="false";
+  const af=$("#archiveFilter");if(af)af.dataset.on="false";
   [...$("#filters").children].forEach(ch=>ch.dataset.on=(ch.dataset.prod==="all"));
   render();setTimeout(show,50);
 }
@@ -1590,7 +1758,7 @@ function schedRowHTML(l){
 function renderScheduleHub(){
   const el=$("#scheduleView");if(!el)return;
   const mode=schedSortMode();
-  const withSched=state.leads.filter(l=>l.schedule&&Array.isArray(l.schedule.tasks)&&l.schedule.tasks.length);
+  const withSched=state.leads.filter(l=>!isArchived(l)&&l.schedule&&Array.isArray(l.schedule.tasks)&&l.schedule.tasks.length);
   withSched.sort((a,b)=>{
     if(mode==="value")return(Number(b.value)||0)-(Number(a.value)||0);
     if(mode==="alpha")return String(a.company||"").localeCompare(String(b.company||""));
@@ -1735,7 +1903,7 @@ function renderSchedForm(){
 function renderSfSuggest(){
   const inp=$("#sfLeadSearch"),box=$("#sfLeadSuggest");if(!inp||!box)return;
   const q=inp.value.trim().toLowerCase();
-  sfSuggItems=state.leads.filter(x=>!x.schedule&&String(x.company||"").toLowerCase().includes(q)).slice(0,8);
+  sfSuggItems=state.leads.filter(x=>!isArchived(x)&&!x.schedule&&String(x.company||"").toLowerCase().includes(q)).slice(0,8);
   sfSuggIdx=sfSuggItems.length?0:-1;
   box.innerHTML=sfSuggItems.length
     ?sfSuggItems.map((x,i)=>`<div class="todo-suggest-item${i===sfSuggIdx?" active":""}" data-sg="${i}">${esc(x.company||"—")}<span class="kind">${fmtINR(x.value)}</span></div>`).join("")
@@ -1901,6 +2069,401 @@ function deleteSchedule(id){
   renderScheduleHub();switchView("schedule");
 }
 
+/* ---------- chat (halls -> rooms -> messages; server mode only) ---------- */
+const CHAT_LOCK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const CHAT_TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>';
+const CHAT_BACK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+const CHAT_BUBBLE_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+let currentRoomId=null, chatMsgs=[], chatHasMore=false, chatMsgPollTimer=null, chatSendInFlight=false;
+let chatSuggestItems=[], chatSuggestIdx=-1, editingHallId=null, editingRoomId=null;
+
+async function chatApi(path,method,body){
+  const r=await fetch(path,{method,headers:body?{"Content-Type":"application/json"}:undefined,body:body?JSON.stringify(body):undefined});
+  if(!r.ok){let msg="HTTP "+r.status;try{const d=await r.json();if(d&&d.error)msg=d.error;}catch(_){}const e=new Error(msg);e.status=r.status;throw e;}
+  return r.json().catch(()=>({}));
+}
+function chatEnabled(){return MODE==="server"&&!!state.user;}
+function updateChatNav(){const item=$("#sbChatItem");if(item)item.style.display=chatEnabled()?"":"none";}
+function updateChatBadge(){
+  const total=(state.chat.rooms||[]).reduce((s,r)=>s+(r.unread||0),0);
+  const b=$("#sbChatBadge");
+  if(b){if(total>0){b.textContent=total>99?"99+":total;b.style.display="inline-grid";}else b.style.display="none";}
+}
+async function chatLoad(){
+  if(!chatEnabled())return;
+  try{
+    const r=await fetch("/api/chat",{cache:"no-store"});
+    if(!r.ok)return;
+    const d=await r.json();
+    state.chat={halls:d.halls||[],rooms:d.rooms||[],isAdmin:!!d.isAdmin,members:d.members||{}};
+  }catch(e){}
+  updateChatBadge();
+}
+async function pollChat(){
+  if(!chatEnabled()||!connected)return;
+  try{
+    const r=await fetch("/api/chat",{cache:"no-store"});
+    if(!r.ok)return;
+    const d=await r.json();
+    const next={halls:d.halls||[],rooms:d.rooms||[],isAdmin:!!d.isAdmin,members:d.members||{}};
+    const changed=JSON.stringify(next)!==JSON.stringify(state.chat);
+    state.chat=next;updateChatBadge();
+    const cv=$("#chatView");if(changed&&cv&&!cv.hidden)renderChatRail();
+  }catch(e){}
+}
+function openChat(){
+  if(!chatEnabled())return;
+  switchView("chat");
+  renderChatView();
+  chatLoad().then(()=>{
+    renderChatRail();
+    if(currentRoomId&&(state.chat.rooms||[]).some(r=>r.id===currentRoomId)){
+      const sh=$("#chatShell");if(sh)sh.dataset.pane="room";
+      renderChatRoom();loadRoomMessages().then(markRoomRead);startRoomPoll();
+    }else{currentRoomId=null;renderChatRoom();}
+  });
+}
+
+/* ----- rendering ----- */
+function renderChatView(){
+  const el=$("#chatView");if(!el)return;
+  el.innerHTML=`
+  <div class="chat-shell" id="chatShell" data-pane="${currentRoomId?"room":"rail"}">
+    <aside class="chat-rail">
+      <div class="chat-rail-head"><h2>Chat</h2>${state.chat.isAdmin?'<button class="sf-mini" id="chatAddHall">+ Hall</button>':""}</div>
+      <div class="chat-halls" id="chatHalls"></div>
+    </aside>
+    <section class="chat-main" id="chatMain"></section>
+  </div>`;
+  const ah=$("#chatAddHall");if(ah)ah.onclick=()=>openHallModal();
+  renderChatRail();renderChatRoom();
+}
+function renderChatRail(){
+  const host=$("#chatHalls");if(!host)return;
+  const halls=state.chat.halls||[],rooms=state.chat.rooms||[],admin=state.chat.isAdmin;
+  if(!halls.length){host.innerHTML=`<div class="chat-empty-rail">${admin?"No halls yet. Click <b>+ Hall</b> to create one, then add rooms.":"No chat rooms have been set up yet."}</div>`;return;}
+  host.innerHTML=halls.map(h=>{
+    const hrooms=rooms.filter(r=>r.hallId===h.id);
+    const roomsHTML=hrooms.length?hrooms.map(r=>{
+      const active=r.id===currentRoomId;
+      const lock=r.isPrivate?`<span class="chat-lock" title="Private">${CHAT_LOCK_SVG}</span>`:"";
+      const pill=r.unread>0?`<span class="chat-unread">${r.unread>99?"99+":r.unread}</span>`:"";
+      return `<button class="chat-room${active?" active":""}" data-room="${esc(r.id)}"><span class="chat-hash">${r.isPrivate?"":"#"}</span><span class="chat-room-name">${esc(r.name)}</span>${lock}${pill}</button>`;
+    }).join(""):`<div class="chat-norooms">${admin?"No rooms yet — use +":"No rooms"}</div>`;
+    const acts=admin?`<span class="chat-hall-acts"><button class="chat-icon" data-hall-add="${esc(h.id)}" title="New room in this hall" aria-label="New room">+</button><button class="chat-icon" data-hall-edit="${esc(h.id)}" title="Rename hall" aria-label="Rename hall">✎</button><button class="chat-icon" data-hall-del="${esc(h.id)}" title="Delete hall" aria-label="Delete hall">✕</button></span>`:"";
+    return `<div class="chat-hall"><div class="chat-hall-head"><span class="chat-hall-name">${esc(h.name)}</span>${acts}</div><div class="chat-rooms">${roomsHTML}</div></div>`;
+  }).join("");
+  host.querySelectorAll(".chat-room").forEach(b=>b.onclick=()=>openRoom(b.dataset.room));
+  if(admin){
+    host.querySelectorAll("[data-hall-add]").forEach(b=>b.onclick=()=>openRoomModal(null,b.dataset.hallAdd));
+    host.querySelectorAll("[data-hall-edit]").forEach(b=>b.onclick=()=>openHallModal(b.dataset.hallEdit));
+    host.querySelectorAll("[data-hall-del]").forEach(b=>b.onclick=()=>deleteHall(b.dataset.hallDel));
+  }
+}
+function chatRoomLinkHTML(room){
+  if(!room.linkedType||!room.linkedId)return"";
+  let label="";
+  if(room.linkedType==="lead"){const l=state.leads.find(x=>x.id===room.linkedId);label=l?l.company:"linked lead";}
+  else if(room.linkedType==="project"){const p=(state.projects||[]).find(x=>x.id===room.linkedId);label=p?p.name:"linked project";}
+  else return"";
+  return `<button class="chat-link" data-link-type="${esc(room.linkedType)}" data-link-id="${esc(room.linkedId)}" title="Open linked ${esc(room.linkedType)}">↗ ${esc(label)}</button>`;
+}
+function renderChatRoom(){
+  const main=$("#chatMain");if(!main)return;
+  const room=(state.chat.rooms||[]).find(r=>r.id===currentRoomId);
+  if(!room){
+    main.innerHTML=`<div class="chat-blank"><div class="chat-blank-box"><div class="ic">${CHAT_BUBBLE_SVG}</div><h2>Select a room</h2><p>Pick a room on the left to start chatting${state.chat.isAdmin?" — or create a hall and rooms with the + buttons.":"."}</p></div></div>`;
+    return;
+  }
+  const admin=state.chat.isAdmin;
+  main.innerHTML=`
+    <div class="chat-main-head">
+      <button class="chat-back" id="chatBack" aria-label="Back to rooms">${CHAT_BACK_SVG}</button>
+      <div class="chat-title"><span class="chat-title-name">${room.isPrivate?CHAT_LOCK_SVG:'<span class="chat-hash">#</span>'} ${esc(room.name)}</span>${chatRoomLinkHTML(room)}</div>
+      ${admin?`<div class="chat-head-acts"><button class="btn btn-ghost" id="chatRoomSettings">Settings</button><button class="btn btn-ghost proj-del" id="chatRoomDelete">Delete</button></div>`:""}
+    </div>
+    <div class="chat-msgs" id="chatMsgs"><div class="chat-loading">Loading…</div></div>
+    <div class="chat-compose">
+      <div class="todo-suggest chat-suggest" id="chatSuggest" style="display:none"></div>
+      <textarea id="chatInput" class="chat-input" rows="1" placeholder="Message ${esc(room.name)}…  use @ to mention" autocomplete="off"></textarea>
+      <button class="btn btn-primary" id="chatSendBtn">Send</button>
+    </div>`;
+  $("#chatBack").onclick=()=>{const sh=$("#chatShell");if(sh)sh.dataset.pane="rail";};
+  const lk=main.querySelector(".chat-link");if(lk)lk.onclick=()=>{const t=lk.dataset.linkType,i=lk.dataset.linkId;if(t==="lead")jumpToLead(i);else if(t==="project")openProject(i);};
+  if(admin){$("#chatRoomSettings").onclick=()=>openRoomModal(room.id);$("#chatRoomDelete").onclick=()=>deleteRoom(room.id);}
+  wireComposer();
+}
+function chatAuthorName(m){const u=(state.members||[]).find(x=>x.email===m.authorEmail);return (u&&u.name)||m.authorName||m.authorEmail||"—";}
+function chatTimeLabel(iso){try{return new Date(iso).toLocaleTimeString("en",{hour:"2-digit",minute:"2-digit"});}catch(e){return"";}}
+function chatDayLabel(iso){
+  const d=new Date(iso),n=new Date();
+  const dd=new Date(d);dd.setHours(0,0,0,0);const nn=new Date(n);nn.setHours(0,0,0,0);
+  const diff=Math.round((nn-dd)/86400000);
+  if(diff===0)return"Today";if(diff===1)return"Yesterday";
+  return d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",...(d.getFullYear()!==n.getFullYear()?{year:"numeric"}:{})});
+}
+function chatMsgTextHTML(text){
+  let out="",last=0,m;const RE=/@(\S+)/g;
+  while(m=RE.exec(text)){
+    out+=esc(text.slice(last,m.index));
+    const raw=m[1],tag=normTag(raw),key=tag.replace(/\s+/g,"").toLowerCase();
+    const hit=(state.members||[]).some(u=>u.name.replace(/\s+/g,"").toLowerCase()===key||u.email.toLowerCase()===key);
+    out+=`<span class="chat-mention${hit?" hit":""}">@${esc(tag)}</span>`+esc(raw.slice(tag.length));
+    last=m.index+m[0].length;
+  }
+  out+=esc(text.slice(last));
+  return out.replace(/\n/g,"<br>");
+}
+function scrollChatBottom(){const box=$("#chatMsgs");if(box)box.scrollTop=box.scrollHeight;}
+function chatAtBottom(){const box=$("#chatMsgs");if(!box)return true;return box.scrollHeight-box.scrollTop-box.clientHeight<90;}
+function renderChatMessages(keepScroll){
+  const box=$("#chatMsgs");if(!box)return;
+  const prevTop=box.scrollTop,prevH=box.scrollHeight;
+  if(!chatMsgs.length){box.innerHTML=`<div class="chat-nomsg">No messages yet — say hello.</div>`;return;}
+  const meEmail=(state.user&&state.user.email)||"",admin=state.chat.isAdmin;
+  let html=chatHasMore?`<button class="chat-more" id="chatMore">Load earlier messages</button>`:"";
+  let lastDay="";
+  html+=chatMsgs.map(m=>{
+    const day=new Date(m.createdAt).toDateString();let sep="";
+    if(day!==lastDay){lastDay=day;sep=`<div class="chat-daysep"><span>${esc(chatDayLabel(m.createdAt))}</span></div>`;}
+    const name=chatAuthorName(m),mine=m.authorEmail===meEmail;
+    const canDel=(mine||admin)&&!m.pending&&!String(m.id).startsWith("tmp-");
+    const del=canDel?`<button class="chat-msg-del" data-del="${esc(m.id)}" title="Delete message" aria-label="Delete message">${CHAT_TRASH_SVG}</button>`:"";
+    const st=m.pending?`<span class="chat-msg-state">sending…</span>`:m.failed?`<span class="chat-msg-state failed">not sent</span>`:"";
+    return sep+`<div class="chat-msg${mine?" mine":""}${m.pending?" pending":""}" data-id="${esc(m.id)}">${avatarHTML(name)}<div class="chat-msg-main"><div class="chat-msg-top"><span class="chat-msg-author">${esc(name)}</span><span class="chat-msg-when">${esc(chatTimeLabel(m.createdAt))}</span>${st}${del}</div><div class="chat-msg-text">${chatMsgTextHTML(m.body||"")}</div></div></div>`;
+  }).join("");
+  box.innerHTML=html;
+  const more=$("#chatMore");if(more)more.onclick=()=>{const first=chatMsgs.find(m=>!m.pending);if(first)loadRoomMessages(first.createdAt);};
+  box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>deleteChatMessage(b.dataset.del));
+  if(keepScroll)box.scrollTop=prevTop+(box.scrollHeight-prevH); // hold position when prepending older
+}
+
+/* ----- room open + messages ----- */
+async function openRoom(id){
+  if(currentRoomId!==id){chatMsgs=[];chatHasMore=false;}
+  currentRoomId=id;
+  const sh=$("#chatShell");if(sh)sh.dataset.pane="room";
+  renderChatRail();renderChatRoom();
+  await loadRoomMessages();markRoomRead();startRoomPoll();
+  const inp=$("#chatInput");if(inp&&!("ontouchstart"in window))inp.focus();
+}
+async function loadRoomMessages(before){
+  if(!currentRoomId)return;
+  try{
+    const q=before?`?before=${encodeURIComponent(before)}`:"";
+    const r=await fetch(`/api/chat/rooms/${encodeURIComponent(currentRoomId)}/messages${q}`,{cache:"no-store"});
+    if(r.status===403){currentRoomId=null;await chatLoad();renderChatView();return;}
+    if(!r.ok)return;
+    const d=await r.json();
+    if(before){chatMsgs=(d.messages||[]).concat(chatMsgs);chatHasMore=!!d.hasMore;renderChatMessages(true);}
+    else{chatMsgs=d.messages||[];chatHasMore=!!d.hasMore;renderChatMessages();scrollChatBottom();}
+  }catch(e){}
+}
+async function pollRoomMessages(){
+  if(!chatEnabled()||!connected||!currentRoomId||chatSendInFlight)return;
+  const cv=$("#chatView");if(!cv||cv.hidden)return;
+  const real=chatMsgs.filter(m=>!m.pending&&!String(m.id).startsWith("tmp-"));
+  const after=real.length?real[real.length-1].createdAt:"";
+  try{
+    const r=await fetch(`/api/chat/rooms/${encodeURIComponent(currentRoomId)}/messages?after=${encodeURIComponent(after)}`,{cache:"no-store"});
+    if(!r.ok)return;
+    const d=await r.json();
+    if(d.messages&&d.messages.length){
+      const have=new Set(chatMsgs.map(m=>m.id));
+      const fresh=d.messages.filter(m=>!have.has(m.id));
+      if(fresh.length){const atBottom=chatAtBottom();chatMsgs=chatMsgs.concat(fresh);renderChatMessages();if(atBottom)scrollChatBottom();markRoomRead();}
+    }
+  }catch(e){}
+}
+function startRoomPoll(){stopRoomPoll();chatMsgPollTimer=setInterval(pollRoomMessages,3500);}
+function stopRoomPoll(){if(chatMsgPollTimer){clearInterval(chatMsgPollTimer);chatMsgPollTimer=null;}}
+async function markRoomRead(){
+  if(!currentRoomId)return;
+  const real=chatMsgs.filter(m=>!m.pending);
+  const at=real.length?real[real.length-1].createdAt:new Date().toISOString();
+  const room=(state.chat.rooms||[]).find(r=>r.id===currentRoomId);
+  if(room&&room.unread){room.unread=0;renderChatRail();updateChatBadge();}
+  try{await fetch(`/api/chat/rooms/${encodeURIComponent(currentRoomId)}/read`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({at})});}catch(e){}
+}
+function chatParseMentions(text){
+  const out=[],RE=/@(\S+)/g;let m;
+  while(m=RE.exec(text)){
+    const key=normTag(m[1]).replace(/\s+/g,"").toLowerCase();
+    const u=(state.members||[]).find(x=>x.name.replace(/\s+/g,"").toLowerCase()===key||x.email.toLowerCase()===key);
+    if(u&&!out.includes(u.name))out.push(u.name);
+  }
+  return out;
+}
+async function chatSend(){
+  const inp=$("#chatInput");if(!inp||!currentRoomId)return;
+  const text=inp.value.trim();if(!text)return;
+  const mentions=chatParseMentions(text);
+  inp.value="";autoGrowChat(inp);hideChatSuggest();
+  const tempId="tmp-"+uid(),now=new Date().toISOString();
+  chatMsgs.push({id:tempId,roomId:currentRoomId,authorEmail:(state.user&&state.user.email)||"",authorName:(state.user&&state.user.name)||todoAuthor||"",body:text,createdAt:now,mentions,pending:true});
+  renderChatMessages();scrollChatBottom();
+  const roomAtSend=currentRoomId;
+  chatSendInFlight=true;
+  try{
+    const d=await chatApi(`/api/chat/rooms/${encodeURIComponent(roomAtSend)}/messages`,"POST",{body:text,mentions});
+    if(roomAtSend!==currentRoomId)return; // user switched rooms mid-send
+    const i=chatMsgs.findIndex(x=>x.id===tempId);
+    if(i>=0&&d&&d.message){chatMsgs[i]=d.message;renderChatMessages();}
+  }catch(e){
+    const i=chatMsgs.findIndex(x=>x.id===tempId);
+    if(i>=0){chatMsgs[i].pending=false;chatMsgs[i].failed=true;renderChatMessages();}
+  }finally{chatSendInFlight=false;}
+}
+async function deleteChatMessage(id){
+  if(!confirm("Delete this message?"))return;
+  try{const r=await fetch(`/api/chat/messages/${encodeURIComponent(id)}`,{method:"DELETE"});if(!r.ok&&r.status!==404)throw new Error("HTTP "+r.status);}
+  catch(e){alert("Couldn't delete the message: "+e.message);return;}
+  chatMsgs=chatMsgs.filter(m=>m.id!==id);renderChatMessages();
+}
+
+/* ----- composer @-mentions ----- */
+function autoGrowChat(inp){inp.style.height="auto";inp.style.height=Math.min(120,inp.scrollHeight)+"px";}
+function chatTagFragment(){
+  const inp=$("#chatInput");if(!inp)return null;
+  const pos=inp.selectionStart,before=inp.value.slice(0,pos);
+  const m=before.match(/(?:^|\s)@(\S*)$/);
+  return m?{frag:m[1],start:pos-m[1].length}:null;
+}
+function chatMentionTargets(frag){
+  const q=(frag||"").toLowerCase();
+  return (state.members||[]).filter(m=>!q||m.name.toLowerCase().replace(/\s+/g,"").includes(q)||m.email.toLowerCase().includes(q)).slice(0,8);
+}
+function wireComposer(){
+  const inp=$("#chatInput");if(!inp)return;
+  inp.oninput=()=>{autoGrowChat(inp);refreshChatSuggest();};
+  inp.onkeydown=e=>{
+    const sVisible=$("#chatSuggest")&&$("#chatSuggest").style.display==="block"&&chatSuggestItems.length;
+    if(sVisible){
+      if(e.key==="ArrowDown"){e.preventDefault();chatSuggestIdx=(chatSuggestIdx+1)%chatSuggestItems.length;paintChatSuggest();return;}
+      if(e.key==="ArrowUp"){e.preventDefault();chatSuggestIdx=(chatSuggestIdx-1+chatSuggestItems.length)%chatSuggestItems.length;paintChatSuggest();return;}
+      if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();selectChatSuggest(chatSuggestIdx<0?0:chatSuggestIdx);return;}
+      if(e.key==="Escape"){e.preventDefault();hideChatSuggest();return;}
+    }
+    if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();chatSend();}
+  };
+  inp.onblur=()=>setTimeout(hideChatSuggest,140);
+  $("#chatSendBtn").onclick=chatSend;
+  const sg=$("#chatSuggest");if(sg)sg.onmousedown=e=>{const it=e.target.closest("[data-sg]");if(!it)return;e.preventDefault();selectChatSuggest(Number(it.dataset.sg));};
+}
+function refreshChatSuggest(){
+  const cur=chatTagFragment();if(!cur){hideChatSuggest();return;}
+  const items=chatMentionTargets(cur.frag);
+  if(!items.length){hideChatSuggest();return;}
+  chatSuggestItems=items;chatSuggestIdx=0;
+  const box=$("#chatSuggest");if(!box)return;
+  box.innerHTML=items.map((o,i)=>`<div class="todo-suggest-item${i===0?" active":""}" data-sg="${i}">@${esc(o.name)}<span class="kind">${esc((o.email||"").split("@")[0])}</span></div>`).join("");
+  box.style.display="block";
+}
+function paintChatSuggest(){const s=$("#chatSuggest");if(s)[...s.children].forEach((c,i)=>c.classList.toggle("active",i===chatSuggestIdx));}
+function hideChatSuggest(){const s=$("#chatSuggest");if(s){s.style.display="none";s.innerHTML="";}chatSuggestItems=[];chatSuggestIdx=-1;}
+function selectChatSuggest(i){
+  const o=chatSuggestItems[i];if(!o)return;
+  const inp=$("#chatInput"),cur=chatTagFragment();if(!cur){hideChatSuggest();return;}
+  const token=o.name.replace(/\s+/g,"");
+  const before=inp.value.slice(0,cur.start),after=inp.value.slice(inp.selectionStart);
+  inp.value=before+token+(after.startsWith(" ")?"":" ")+after;
+  const caret=(before+token+" ").length;
+  inp.focus();inp.setSelectionRange(caret,caret);
+  hideChatSuggest();autoGrowChat(inp);
+}
+
+/* ----- admin: hall + room modals ----- */
+function openHallModal(id){
+  editingHallId=id||null;
+  const h=id?(state.chat.halls||[]).find(x=>x.id===id):null;
+  $("#hallModalTitle").textContent=h?"Rename hall":"New hall";
+  $("#h_name").value=h?h.name:"";
+  $("#hallErr").style.display="none";
+  $("#hallOverlay").classList.add("show");
+  setTimeout(()=>$("#h_name").focus(),30);
+}
+function closeHallModal(){$("#hallOverlay").classList.remove("show");editingHallId=null;}
+async function saveHall(){
+  const name=$("#h_name").value.trim();
+  if(!name){$("#hallErr").textContent="Hall name is required.";$("#hallErr").style.display="block";$("#h_name").focus();return;}
+  try{
+    if(editingHallId)await chatApi(`/api/chat/halls/${encodeURIComponent(editingHallId)}`,"PATCH",{name});
+    else await chatApi("/api/chat/halls","POST",{name});
+    closeHallModal();await chatLoad();renderChatRail();
+  }catch(e){$("#hallErr").textContent="Couldn't save: "+e.message;$("#hallErr").style.display="block";}
+}
+async function deleteHall(id){
+  const h=(state.chat.halls||[]).find(x=>x.id===id);
+  const n=(state.chat.rooms||[]).filter(r=>r.hallId===id).length;
+  if(!confirm(`Delete hall "${h?h.name:""}"${n?` and its ${n} room${n===1?"":"s"} + all their messages`:""}? This cannot be undone.`))return;
+  try{await chatApi(`/api/chat/halls/${encodeURIComponent(id)}`,"DELETE");}catch(e){alert("Couldn't delete the hall: "+e.message);return;}
+  const cur=(state.chat.rooms||[]).find(r=>r.id===currentRoomId);
+  if(cur&&cur.hallId===id){currentRoomId=null;stopRoomPoll();}
+  await chatLoad();renderChatView();
+}
+function openRoomModal(id,hallId){
+  editingRoomId=id||null;
+  const room=id?(state.chat.rooms||[]).find(x=>x.id===id):null;
+  const halls=state.chat.halls||[];
+  $("#roomModalTitle").textContent=room?"Room settings":"New room";
+  $("#r_hall").innerHTML=halls.map(h=>`<option value="${esc(h.id)}">${esc(h.name)}</option>`).join("");
+  $("#r_hall").value=room?room.hallId:(hallId||(halls[0]&&halls[0].id)||"");
+  $("#r_hall").disabled=!!room; // rooms don't move halls in v1
+  $("#r_name").value=room?room.name:"";
+  $("#r_private").checked=room?!!room.isPrivate:false;
+  $("#r_linktype").value=room&&room.linkedType?room.linkedType:"";
+  fillRoomLinkOptions(room?room.linkedId:"");
+  fillRoomMembers(room?((state.chat.members&&state.chat.members[room.id])||[]):[]);
+  toggleRoomMembersField();
+  $("#roomErr").style.display="none";
+  $("#roomDelete").style.display=room?"block":"none";
+  $("#roomOverlay").classList.add("show");
+  setTimeout(()=>$("#r_name").focus(),30);
+}
+function fillRoomLinkOptions(selId){
+  const type=$("#r_linktype").value,sel=$("#r_linkid");
+  let opts='<option value="">—</option>';
+  if(type==="lead")opts+=state.leads.map(l=>`<option value="${esc(l.id)}">${esc(l.company||"—")}</option>`).join("");
+  else if(type==="project")opts+=(state.projects||[]).map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  sel.innerHTML=opts;sel.value=selId||"";sel.disabled=!type;
+}
+function fillRoomMembers(selected){
+  const host=$("#r_members"),sel=new Set((selected||[]).map(e=>String(e).toLowerCase()));
+  const members=state.members||[];
+  if(!members.length){host.innerHTML='<div class="sb-empty">No teammates have accounts yet.</div>';return;}
+  host.innerHTML=members.map(m=>`<label class="chat-mcheck"><input type="checkbox" value="${esc(m.email)}" ${sel.has(String(m.email).toLowerCase())?"checked":""}/><span>${esc(m.name)} <span class="chat-mmail">${esc(m.email)}</span></span></label>`).join("");
+}
+function toggleRoomMembersField(){$("#r_membersField").style.display=$("#r_private").checked?"":"none";}
+function closeRoomModal(){$("#roomOverlay").classList.remove("show");editingRoomId=null;}
+function roomErr(msg){const e=$("#roomErr");e.textContent=msg;e.style.display="block";}
+async function saveRoomModal(){
+  const name=$("#r_name").value.trim();
+  if(!name){roomErr("Room name is required.");$("#r_name").focus();return;}
+  const isPrivate=$("#r_private").checked;
+  const linkedType=$("#r_linktype").value||null;
+  const linkedId=linkedType?($("#r_linkid").value||null):null;
+  const members=isPrivate?[...$("#r_members").querySelectorAll("input:checked")].map(i=>i.value):[];
+  try{
+    if(editingRoomId){
+      await chatApi(`/api/chat/rooms/${encodeURIComponent(editingRoomId)}`,"PATCH",{name,isPrivate,linkedType,linkedId,members});
+      closeRoomModal();await chatLoad();renderChatRail();
+      if(currentRoomId){const room=(state.chat.rooms||[]).find(r=>r.id===currentRoomId);if(!room){currentRoomId=null;stopRoomPoll();}renderChatRoom();if(currentRoomId){await loadRoomMessages();markRoomRead();}}
+    }else{
+      const hallId=$("#r_hall").value;
+      const d=await chatApi("/api/chat/rooms","POST",{hallId,name,isPrivate,linkedType,linkedId,members});
+      closeRoomModal();await chatLoad();renderChatRail();
+      if(d&&d.id)openRoom(d.id);
+    }
+  }catch(e){roomErr("Couldn't save: "+e.message);}
+}
+async function deleteRoom(id){
+  const room=(state.chat.rooms||[]).find(r=>r.id===id);
+  if(!confirm(`Delete room "${room?room.name:""}" and all its messages? This cannot be undone.`))return;
+  try{await chatApi(`/api/chat/rooms/${encodeURIComponent(id)}`,"DELETE");}catch(e){alert("Couldn't delete the room: "+e.message);return;}
+  if(currentRoomId===id){currentRoomId=null;stopRoomPoll();}
+  closeRoomModal();await chatLoad();renderChatView();
+}
+
 /* ---------- sidebar + views ---------- */
 function initialsOf(n){return (n||"?").trim().split(/\s+/).map(w=>w[0]||"").slice(0,2).join("").toUpperCase()||"?";}
 function hueOf(s){s=String(s||"?");let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return h;}
@@ -1908,8 +2471,9 @@ function avatarHTML(name){return `<span class="avatar" style="background:hsl(${h
 function switchView(v){
   state.view=v;
   const map={dashboard:"dashView",tasks:"tasksView",settings:"settingsView",project:"projectView",
-             schedule:"scheduleView",gantt:"ganttView",schedform:"schedFormView"};
+             schedule:"scheduleView",gantt:"ganttView",schedform:"schedFormView",chat:"chatView"};
   const key=String(v).split(":")[0]; // "project:x"->"project", "gantt:x"->"gantt"
+  if(key!=="chat")stopRoomPoll(); // leaving chat — halt the fast message poll
   Object.keys(map).forEach(k=>{const el=document.getElementById(map[k]);if(el)el.hidden=(k!==key);});
   const navKey=(key==="gantt"||key==="schedform")?"schedule":key; // schedule nav item lit for hub+gantt+form
   document.querySelectorAll("#sbNav .sb-item").forEach(b=>b.dataset.on=String(b.dataset.view===navKey));
@@ -1934,6 +2498,7 @@ function renderSbUser(){
   av.style.background=`hsl(${hueOf(label)} 45% 46%)`;av.textContent=initialsOf(label);
   $("#sbUserName").textContent=label;$("#sbUserMail").textContent=sub;
   $("#logoutBtn").style.display=(MODE==="server"&&u)?"":"none";
+  updateChatNav(); // chat is cloud + signed-in only
 }
 function openDrawer(){$("#sidebar").classList.add("open");$("#scrim").classList.add("show");}
 function closeDrawer(){$("#sidebar").classList.remove("open");$("#scrim").classList.remove("show");}
@@ -1945,6 +2510,7 @@ $("#sbNav").addEventListener("click",e=>{
   const b=e.target.closest(".sb-item");if(!b||!connected)return;
   const v=b.dataset.view;
   if(v==="tasks"){openTodos();return;}
+  if(v==="chat"){openChat();return;}
   if(v==="settings")renderSettings();
   if(v==="schedule")renderScheduleHub();
   switchView(v);
@@ -1955,8 +2521,22 @@ $("#projClose").addEventListener("click",closeProjModal);
 $("#projCancel").addEventListener("click",closeProjModal);
 $("#projSave").addEventListener("click",saveProject);
 $("#projOverlay").addEventListener("click",e=>{if(e.target.id==="projOverlay")closeProjModal();});
+/* chat: hall + room modals */
+$("#hallClose").addEventListener("click",closeHallModal);
+$("#hallCancel").addEventListener("click",closeHallModal);
+$("#hallSave").addEventListener("click",saveHall);
+$("#h_name").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();saveHall();}});
+$("#hallOverlay").addEventListener("click",e=>{if(e.target.id==="hallOverlay")closeHallModal();});
+$("#roomClose").addEventListener("click",closeRoomModal);
+$("#roomCancel").addEventListener("click",closeRoomModal);
+$("#roomSave").addEventListener("click",saveRoomModal);
+$("#roomDelete").addEventListener("click",()=>{if(editingRoomId)deleteRoom(editingRoomId);});
+$("#r_private").addEventListener("change",toggleRoomMembersField);
+$("#r_linktype").addEventListener("change",()=>fillRoomLinkOptions(""));
+$("#roomOverlay").addEventListener("click",e=>{if(e.target.id==="roomOverlay")closeRoomModal();});
 $("#filters").addEventListener("click",e=>{const c=e.target.closest(".chip");if(!c)return;state.product=c.dataset.prod;[...$("#filters").children].forEach(ch=>ch.dataset.on=ch===c);render();});
 $("#prioFilter").addEventListener("click",()=>{state.priorityOnly=!state.priorityOnly;$("#prioFilter").dataset.on=state.priorityOnly;render();});
+$("#archiveFilter").addEventListener("click",()=>toggleArchiveView(!state.archiveView));
 $("#search").addEventListener("input",e=>{state.search=e.target.value.trim();render();});
 $("#addBtn").addEventListener("click",()=>{if(!connected)return;openModal();});
 $("#exportBtn").addEventListener("click",ev=>{ ev.shiftKey?exportJSON():exportCSV(); });
@@ -1971,12 +2551,13 @@ $("#closeModal").addEventListener("click",closeModal);
 $("#cancelBtn").addEventListener("click",closeModal);
 $("#saveBtn").addEventListener("click",saveLead);
 $("#deleteBtn").addEventListener("click",deleteLead);
+$("#archiveBtn").addEventListener("click",()=>{if(!editingId)return;const l=state.leads.find(x=>x.id===editingId);if(!l)return;const id=editingId,on=!isArchived(l);closeModal();setArchived(id,on);});
 $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeModal();});
 /* keep Tab focus inside an open modal, and Escape to close */
-function openOverlayEl(){if($("#overlay").classList.contains("show"))return $("#overlay");if($("#projOverlay").classList.contains("show"))return $("#projOverlay");return null;}
+function openOverlayEl(){for(const id of ["overlay","projOverlay","hallOverlay","roomOverlay"]){const el=document.getElementById(id);if(el&&el.classList.contains("show"))return el;}return null;}
 function focusables(root){return [...root.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(el=>el.offsetParent!==null);}
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){if($("#overlay").classList.contains("show"))closeModal();else if($("#projOverlay").classList.contains("show"))closeProjModal();else if($("#sidebar").classList.contains("open"))closeDrawer();return;}
+  if(e.key==="Escape"){if($("#overlay").classList.contains("show"))closeModal();else if($("#projOverlay").classList.contains("show"))closeProjModal();else if($("#hallOverlay").classList.contains("show"))closeHallModal();else if($("#roomOverlay").classList.contains("show"))closeRoomModal();else if($("#sidebar").classList.contains("open"))closeDrawer();return;}
   if(e.key==="Tab"){
     const ov=openOverlayEl();if(!ov)return;
     const f=focusables(ov);if(!f.length)return;
@@ -2061,7 +2642,7 @@ $("#setDefProd").addEventListener("change",e=>{
 });
 $("#boardWrap").addEventListener("click",e=>{
   const t=e.target.closest("[data-act]");
-  if(t){const id=t.dataset.id,act=t.dataset.act;if(act==="next")moveLead(id,1);else if(act==="back")moveLead(id,-1);else if(act==="won")setOutcome(id,"won");else if(act==="lost")setOutcome(id,"lost");else if(act==="reopen")reopen(id);else if(act==="edit")openModal(id);else if(act==="gantt")openGantt(id);return;}
+  if(t){const id=t.dataset.id,act=t.dataset.act;if(act==="next")moveLead(id,1);else if(act==="back")moveLead(id,-1);else if(act==="won")setOutcome(id,"won");else if(act==="lost")setOutcome(id,"lost");else if(act==="reopen")reopen(id);else if(act==="edit")openModal(id);else if(act==="unarchive")setArchived(id,false);else if(act==="gantt")openGantt(id);return;}
   // click anywhere else on a card opens its editor — but leave links and control buttons alone
   if(e.target.closest("a,button"))return;
   const card=e.target.closest(".card");
@@ -2101,7 +2682,7 @@ $("#boardWrap").addEventListener("click",e=>{
     catch(e){
       if(e.code===401){showAuth("login");return;}   // cloud: needs sign-in
       // server unreachable mid-session — fall back to last cache
-      try{const t=localStorage.getItem(LS_KEY);state.leads=t?JSON.parse(t):[];}catch(_){state.leads=[];}
+      try{const t=localStorage.getItem(LS_KEY);adoptLeads(t?JSON.parse(t):[]);}catch(_){state.leads=[];}
       setSave("error");
     }
     try{await todosLoad();}catch(_){}
@@ -2131,7 +2712,7 @@ $("#boardWrap").addEventListener("click",e=>{
   document.body.dataset.authed="1";
   renderSbUser();
   $("#banner").style.display="flex";
-  try{const t=localStorage.getItem(LS_KEY);state.leads=t?JSON.parse(t):[];}catch(e){state.leads=[];}
+  try{const t=localStorage.getItem(LS_KEY);adoptLeads(t?JSON.parse(t):[]);}catch(e){state.leads=[];}
   try{await todosLoad();}catch(_){}
   try{await projectsLoad();}catch(_){}
   renderSbProjects();
