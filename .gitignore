@@ -4,3 +4,15 @@ node_modules/
 pipeline.json
 # vendored Claude design-skill toolkits — not app code
 .claude/
+
+# vendored ux-ui-agent-skills kit (installed at the repo root, not app code)
+accessibility/
+components/
+content/
+design-systems/
+frameworks/
+taste/
+tokens/
+workflows/
+scripts/*
+!scripts/reset-password.mjs
