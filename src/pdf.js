@@ -17,7 +17,7 @@
  */
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { fmtINR, fmtINRFull, fmtDayKey, reportHeadline } from "./report.js";
-import { DBR_LOGO_PNG_BASE64 } from "./logo.js";
+import { DBR_LOGO_JPG_BASE64 } from "./logo.js";
 
 /* ---------- page geometry (A4, in points) ---------- */
 const PAGE_W = 595.28, PAGE_H = 841.89;
@@ -215,7 +215,7 @@ export async function renderReportPDF(r, opts = {}) {
   const d = new Doc(pdf, fonts, { title, orgName });
 
   let logo = null;
-  try { logo = await pdf.embedPng(base64ToBytes(DBR_LOGO_PNG_BASE64)); } catch (e) { logo = null; }
+  try { logo = await pdf.embedJpg(base64ToBytes(DBR_LOGO_JPG_BASE64)); } catch (e) { logo = null; }
 
   /* masthead */
   if (logo) {
