@@ -2,6 +2,7 @@
   "name": "yourcrm",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Kanban pipeline CRM on Cloudflare Workers + D1",
   "scripts": {
     "dev": "wrangler dev",
@@ -13,5 +14,8 @@
   "devDependencies": {
     "playwright": "^1.63.0",
     "wrangler": "^4"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
   }
 }

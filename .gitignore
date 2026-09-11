@@ -16,6 +16,7 @@ tokens/
 workflows/
 scripts/*
 !scripts/reset-password.mjs
+!scripts/build_logo.mjs
 
 # local D1 backups: these contain the full leads table
 backup-*.json
