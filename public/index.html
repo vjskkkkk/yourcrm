@@ -367,6 +367,7 @@
 
   /* priority + owner bits */
   .chip svg{width:var(--icon-xs);height:var(--icon-xs);vertical-align:-2px;margin-right:var(--sp-3)}
+  .chip:disabled{opacity:.32;cursor:not-allowed} .chip:disabled:hover{color:var(--muted)}
   .iconbtn{padding:var(--sp-4);width:38px;justify-content:center}
   .c-flag{display:inline-flex;align-items:center;color:var(--accent);flex:none;margin-left:var(--sp-1)}
   .c-flag svg{width:var(--icon-sm);height:var(--icon-sm)}
@@ -743,6 +744,9 @@
     <button class="chip" id="prioFilter" data-on="false" title="Show only priority leads, across all stages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>Priority</button>
     <button class="chip" id="archiveFilter" data-on="false" title="Show archived leads. They stay out of the pipeline value"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="5" rx="1"/><path d="M4.5 9v10a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/></svg>Archive</button>
   </div>
+  <div class="filters">
+    <button class="chip" id="foldAll" title="Fold every card on the board down to its title row"><span class="fold-ico"></span><span class="fold-label">Collapse all</span></button>
+  </div>
   <label class="search">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
     <input id="search" type="text" placeholder="Search company or contact…" autocomplete="off"/>
@@ -1001,16 +1005,47 @@ let collapsedCards=new Set();
 try{const raw=localStorage.getItem(COLLAPSE_KEY);if(raw)collapsedCards=new Set(JSON.parse(raw).map(String));}catch(e){}
 function saveCollapsed(){try{localStorage.setItem(COLLAPSE_KEY,JSON.stringify([...collapsedCards]));}catch(e){}}
 function isCollapsed(id){return collapsedCards.has(String(id));}
+/* lucide chevrons-down-up / chevrons-up-down - the arrows point the way the cards will move */
+const ICO_FOLD=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/></svg>`;
+const ICO_UNFOLD=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>`;
+function boardCards(){return [...document.querySelectorAll("#board .card[data-lead]")];}
+function paintCard(card,on){
+  card.classList.toggle("collapsed",on);
+  const b=card.querySelector(".c-toggle");
+  if(b)b.setAttribute("aria-expanded",String(!on));
+}
+/* Acts on what is on the board, not on every lead: with a filter or a search running, "all"
+   can only honestly mean the cards you can see. */
+function setAllCollapsed(on){
+  const cards=boardCards();
+  if(!cards.length)return;
+  cards.forEach(c=>{
+    const id=String(c.dataset.lead);
+    if(on)collapsedCards.add(id);else collapsedCards.delete(id);
+    paintCard(c,on);
+  });
+  saveCollapsed();
+  renderFoldAll();
+}
+/* The button is an action, not a state, so the label says what the click will do. It flips to
+   "Expand all" only once nothing is left to fold. */
+function renderFoldAll(){
+  const b=$("#foldAll");if(!b)return;
+  const cards=boardCards();
+  const allFolded=cards.length>0&&cards.every(c=>c.classList.contains("collapsed"));
+  b.disabled=!cards.length;
+  b.querySelector(".fold-ico").innerHTML=allFolded?ICO_UNFOLD:ICO_FOLD;
+  b.querySelector(".fold-label").textContent=allFolded?"Expand all":"Collapse all";
+  b.title=allFolded?"Open every card on the board back up":"Fold every card on the board down to its title row";
+}
 function toggleCardCollapse(id){
   id=String(id);
   const on=!collapsedCards.has(id);
   if(on)collapsedCards.add(id);else collapsedCards.delete(id);
   saveCollapsed();
   const card=document.getElementById("card-"+id);
-  if(!card)return;
-  card.classList.toggle("collapsed",on);
-  const b=card.querySelector(".c-toggle");
-  if(b)b.setAttribute("aria-expanded",String(!on));
+  if(card)paintCard(card,on);
+  renderFoldAll();
 }
 
 const $=s=>document.querySelector(s);
@@ -1300,7 +1335,7 @@ function applyFilters(list){return list.filter(l=>{if(state.product!=="all"&&l.p
 function visibleLeads(){return applyFilters(state.leads.filter(l=>isArchived(l)===state.archiveView));}
 // What the numbers count — archived leads never contribute, whatever the board is showing.
 function activeLeads(){return applyFilters(state.leads.filter(l=>!isArchived(l)));}
-function render(){if(!connected)return;renderInfoPanel();renderBoard();}
+function render(){if(!connected)return;renderInfoPanel();renderBoard();renderFoldAll();}
 /* info panel: hand-rolled SVG chart + gauge (zero dependencies, theme-aware via tokens) */
 function weekStart(d){const dt=new Date(d);const day=(dt.getDay()+6)%7;dt.setDate(dt.getDate()-day);dt.setHours(0,0,0,0);return dt;}
 function barChartSVG(leads){
@@ -2643,6 +2678,11 @@ $("#r_linktype").addEventListener("change",()=>fillRoomLinkOptions(""));
 $("#roomOverlay").addEventListener("click",e=>{if(e.target.id==="roomOverlay")closeRoomModal();});
 $("#filters").addEventListener("click",e=>{const c=e.target.closest(".chip");if(!c)return;state.product=c.dataset.prod;[...$("#filters").children].forEach(ch=>ch.dataset.on=ch===c);render();});
 $("#prioFilter").addEventListener("click",()=>{state.priorityOnly=!state.priorityOnly;$("#prioFilter").dataset.on=state.priorityOnly;render();});
+$("#foldAll").addEventListener("click",()=>{
+  const cards=boardCards();
+  setAllCollapsed(!(cards.length&&cards.every(c=>c.classList.contains("collapsed"))));
+});
+renderFoldAll(); // paint the icon and disable it before the first board render
 $("#archiveFilter").addEventListener("click",()=>toggleArchiveView(!state.archiveView));
 $("#search").addEventListener("input",e=>{state.search=e.target.value.trim();render();});
 $("#addBtn").addEventListener("click",()=>{if(!connected)return;openModal();});
