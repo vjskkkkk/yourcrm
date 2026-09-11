@@ -14,12 +14,7 @@ binding = "DB"
 database_name = "yourcrm"
 database_id = "c694ab30-7f29-48d3-b72b-03b4031ffa46"
 
-# Daily Business Review. 13:00 UTC = 18:30 IST; India has no daylight saving so
-# the offset is fixed and this needs no seasonal adjustment.
+# Builds and files the daily report. 13:00 UTC = 18:30 IST; India has no
+# daylight saving, so the offset is fixed and needs no seasonal adjustment.
 [triggers]
 crons = ["0 13 * * *"]
-
-[vars]
-# Used to build the OAuth redirect URI, which must match the value registered
-# on the Google OAuth client exactly.
-APP_ORIGIN = "https://yourcrm.vikramjit.workers.dev"

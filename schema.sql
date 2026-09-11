@@ -92,13 +92,32 @@ CREATE TABLE IF NOT EXISTS chat_reads (
   PRIMARY KEY (email, room_id)
 );
 
--- Key/value configuration for the daily report and the Google integration.
--- Holds the Google refresh token, the shared calendar id, the report settings
--- blob, and the "already sent today" marker that keeps a repeated cron firing
--- from mailing management twice. Secrets that never change (the OAuth client id
--- and secret) stay in Worker secrets, not here.
+-- Key/value configuration: the report's title/org strings, the read-only API
+-- token an agent uses to fetch reports, and a record of the last cron run.
 CREATE TABLE IF NOT EXISTS settings (
   key        TEXT PRIMARY KEY,
   value      TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT ''
+);
+
+-- One filed report per day. Stored twice over on purpose: `pdf_base64` is the
+-- rendered document for a person, `data_json` the same report as structured
+-- data for an agent -- reading numbers back out of a PDF when we already had
+-- them in a clean shape would be daft.
+--
+-- Base64 in D1 rather than R2 or KV: at roughly 27KB a day this is about 10MB
+-- a year against a 5GB free tier, and it avoids provisioning another binding
+-- for a volume that small. It also matches how board/todos/projects are
+-- already stored, so the app has one storage story rather than two.
+--
+-- `day` is the IST calendar day (YYYY-MM-DD) and is the primary key, so
+-- re-running a day replaces its report instead of accumulating duplicates.
+CREATE TABLE IF NOT EXISTS reports (
+  day          TEXT PRIMARY KEY,
+  filename     TEXT NOT NULL,
+  pdf_base64   TEXT NOT NULL,
+  data_json    TEXT NOT NULL,
+  bytes        INTEGER NOT NULL DEFAULT 0,
+  headline     TEXT NOT NULL DEFAULT '',
+  generated_at TEXT NOT NULL DEFAULT ''
 );
