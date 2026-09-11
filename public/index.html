@@ -114,12 +114,12 @@
   [tabindex]:focus-visible,.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-sm)}
   /* Press feedback on everything clickable. Transform and opacity only, so
      nothing here triggers layout. Entrances use ease-out, exits ease-in. */
-  .btn,.chip,.sb-item,.auth-tab,.edit,.arch,.del,.reopen,.linkbtn,.x,.sb-plus,.c-gantt,.todo-del{
+  .btn,.chip,.sb-item,.auth-tab,.edit,.arch,.del,.reopen,.linkbtn,.x,.sb-plus,.c-gantt,.c-toggle,.todo-del{
     transition:background var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),
       border-color var(--dur-fast) var(--ease-out),opacity var(--dur-fast) var(--ease-out),
       transform var(--dur-fast) var(--ease-out)}
   .btn:active,.chip:active,.sb-item:active,.auth-tab:active,.edit:active,.arch:active,
-  .del:active,.reopen:active,.x:active,.sb-plus:active,.c-gantt:active,.todo-del:active,
+  .del:active,.reopen:active,.x:active,.sb-plus:active,.c-gantt:active,.c-toggle:active,.todo-del:active,
   .nav:active:not(:disabled),.decide button:active{transform:translateY(1px)}
   .card:active{transform:translateY(0);box-shadow:none}
   .overlay{transition:opacity var(--dur-base) var(--ease-out)}
@@ -258,22 +258,30 @@
   .banner b{font-weight:600}
 
   /* board */
-  .board-wrap{flex:1;overflow:auto;padding:var(--sp-6) var(--sp-7) var(--sp-8);position:relative}
-  .board{display:flex;gap:var(--sp-7);align-items:flex-start;min-height:100%;width:max-content}
+  .board-wrap{flex:1;overflow:auto;padding:0 var(--sp-7) var(--sp-8);position:relative}
+  .board{display:flex;gap:var(--sp-7);align-items:stretch;min-height:100%;width:max-content}
   .group{display:flex;flex-direction:column;gap:var(--sp-4)}
-  .group-band{display:flex;align-items:center;gap:var(--sp-4);padding:0 var(--sp-1) var(--sp-1)}
+  .group-band{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-6) var(--sp-1) var(--sp-1)}
   .group-dot{width:9px;height:9px;border-radius:var(--r-xs);flex:none}
   .group-band .label{font-family:var(--font-display);font-size:var(--fs-2xs);font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
   .group-band .rule{flex:1;height:1px;background:var(--border)}
-  .cols{display:flex;gap:var(--sp-6)}
+  /* every column is stretched to the full board height, so a stage with two leads keeps its
+     sticky head pinned exactly as long as a stage with forty. Without this the head un-sticks
+     the moment its own short column scrolls past, and the heading bar breaks into pieces. */
+  .cols{display:flex;gap:var(--sp-6);flex:1;min-height:0;align-items:stretch}
   .col{width:272px;flex:none;display:flex;flex-direction:column;gap:var(--sp-4)}
-  .col-head{position:sticky;top:0;z-index:2;background:var(--canvas);padding:var(--sp-2) var(--sp-1) var(--sp-3)}
+  /* the extra bottom padding (cancelled by the negative margin) is layout-neutral: it just
+     stretches the pinned head's background down over the column gap, so a card scrolling up
+     disappears under the bar instead of flashing through the strip above the well. */
+  .col-head{position:sticky;top:0;z-index:2;background:var(--canvas);padding:var(--sp-2) var(--sp-1) var(--sp-3);
+    padding-bottom:calc(var(--sp-3) + var(--sp-4));margin-bottom:calc(var(--sp-4) * -1)}
   .col-head .row1{display:flex;align-items:center;gap:var(--sp-4)}
+  /* WCAG 2.2 2.4.11: the pinned head is ~45px tall, so anything scrolled to the top of the
+     column would land underneath it. This keeps a tabbed-to control clear of the bar. */
+  .col .card,.col .card a,.col .card button{scroll-margin-block-start:var(--sp-11)}
   .col-num{font-family:var(--font-mono);font-size:var(--fs-2xs);font-weight:600;color:var(--g);background:none;border:1px solid currentColor;border-radius:var(--r-xs);padding:1px var(--sp-3);flex:none;letter-spacing:.06em}
   .col-name{font-size:var(--fs-sm);font-weight:600;color:var(--ink);line-height:1.15;flex:1;letter-spacing:-.005em}
   .col-count{font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--muted);font-weight:600;background:var(--sb-active-bg);border:1px solid var(--border);border-radius:var(--r-pill);padding:1.5px var(--sp-4);flex:none}
-  .col-meta{display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-3);padding-left:1px}
-  .col-sum{font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--faint);margin-left:auto;font-variant-numeric:tabular-nums}
   .col-line{height:3px;border-radius:var(--r-xs);background:var(--g);opacity:.3;margin-top:var(--sp-3)}
   .stack{display:flex;flex-direction:column;gap:var(--sp-4);min-height:56px;background:var(--col-well);border:1px solid var(--border);border-radius:var(--r-xl);padding:var(--sp-4)}
 
@@ -329,6 +337,20 @@
   .b-won{color:var(--won);border-color:var(--won-btn-border);background:var(--won-btn-bg)} .b-won:hover{background:var(--won);color:var(--on-status);border-color:var(--won)}
   .b-lost{color:var(--lost);border-color:var(--lost-btn-border);background:var(--lost-btn-bg)} .b-lost:hover{background:var(--lost);color:var(--on-status);border-color:var(--lost)}
   .reopen{width:100%;margin-top:var(--sp-4);padding:var(--sp-3);border:1px solid var(--border);border-radius:var(--r-sm);font-size:var(--fs-2xs);color:var(--muted)} .reopen:hover{color:var(--ink);border-color:var(--border-strong)}
+  /* collapse / expand. Folded, a card keeps the three things you scan a board for -
+     which stage, whose deal and how big, plus the age badge whose colour is the whole
+     early-warning system. Everything else (contact, owner, notes, meter, controls) folds.
+     The company name stays clickable for Edit, so folding never hides the way in. */
+  .c-toggle{width:var(--tap-min);height:var(--tap-min);border-radius:var(--r-sm);display:grid;place-items:center;color:var(--faint);flex:none;margin-top:-1px}
+  .c-toggle:hover{color:var(--ink);background:var(--canvas)}
+  .c-toggle svg{width:var(--icon-sm);height:var(--icon-sm);transition:transform var(--dur-fast) var(--ease-out)}
+  .card.collapsed .c-toggle svg{transform:rotate(-90deg)}
+  .card.collapsed .c-body{display:none}
+  .card.collapsed{padding-bottom:var(--sp-4)}
+  .card.collapsed .c-company{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .c-brief{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;margin-top:var(--sp-3)}
+  .c-brief .c-date{margin-top:0}
+  .c-brief .c-outcome{margin-left:0}
   /* drag and drop. The arrow buttons stay as the keyboard and touch path,
      so this is an accelerator rather than the only way to move a lead. */
   .card[draggable="true"]{cursor:grab}
@@ -970,6 +992,27 @@ let fileHandle=null, connected=false;
 let todoAuthor = "";
 try{todoAuthor = localStorage.getItem("todo_author") || "";}catch(e){}
 
+/* Which cards are folded. renderBoard() rebuilds the whole board on every save, filter and
+   poll, so this cannot live in the DOM - it is kept here and re-applied at render time, and
+   mirrored to localStorage so a fold survives a reload. Ids are strings: imported leads can
+   arrive with numeric ids, and dataset always hands them back as text. */
+const COLLAPSE_KEY="pipeline_collapsed_cards";
+let collapsedCards=new Set();
+try{const raw=localStorage.getItem(COLLAPSE_KEY);if(raw)collapsedCards=new Set(JSON.parse(raw).map(String));}catch(e){}
+function saveCollapsed(){try{localStorage.setItem(COLLAPSE_KEY,JSON.stringify([...collapsedCards]));}catch(e){}}
+function isCollapsed(id){return collapsedCards.has(String(id));}
+function toggleCardCollapse(id){
+  id=String(id);
+  const on=!collapsedCards.has(id);
+  if(on)collapsedCards.add(id);else collapsedCards.delete(id);
+  saveCollapsed();
+  const card=document.getElementById("card-"+id);
+  if(!card)return;
+  card.classList.toggle("collapsed",on);
+  const b=card.querySelector(".c-toggle");
+  if(b)b.setAttribute("aria-expanded",String(!on));
+}
+
 const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>(s==null?"":String(s)).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -1328,15 +1371,26 @@ function renderBoard(){
   const ls=visibleLeads(),byStage={};STAGES.forEach(s=>byStage[s.n]=[]);
   ls.forEach(l=>{if(byStage[l.stage])byStage[l.stage].push(l);});
   Object.values(byStage).forEach(a=>a.sort((x,y)=>new Date(y.updatedAt||0)-new Date(x.updatedAt||0)));
+  pruneCollapsed();
   let html="";
   GROUPS.forEach(g=>{const stages=STAGES.filter(s=>s.group===g);
     html+=`<div class="group"><div class="group-band"><span class="group-dot" style="background:var(${GVAR[g]})"></span><span class="label">${esc(g)}</span><span class="rule"></span></div><div class="cols">${stages.map(s=>colHTML(s,byStage[s.n])).join("")}</div></div>`;});
   $("#board").innerHTML=html;
 }
+/* keep the folded-card set from growing forever as leads are deleted or archived away */
+function pruneCollapsed(){
+  if(!collapsedCards.size)return;
+  const live=new Set(state.leads.map(l=>String(l.id)));
+  let changed=false;
+  collapsedCards.forEach(id=>{if(!live.has(id)){collapsedCards.delete(id);changed=true;}});
+  if(changed)saveCollapsed();
+}
 function colHTML(s,leads){
-  const sum=leads.filter(isOpen).reduce((a,l)=>a+(Number(l.value)||0),0);
+  // No per-stage total here on purpose: it rendered only for stages that had value, so heads
+  // came out at two different heights and the heading bar stepped up and down across the board.
+  // Pipeline value lives once, in the info panel.
   const cards=leads.length?leads.map(cardHTML).join(""):`<div class="empty-col">—</div>`;
-  return `<div class="col" data-stage="${s.n}" style="--g:var(${s.v})"><div class="col-head"><div class="row1"><span class="col-num">${String(s.n).padStart(2,"0")}</span><span class="col-name">${esc(s.name)}</span><span class="col-count" title="${leads.length} lead${leads.length===1?"":"s"}">${leads.length}</span></div>${sum?`<div class="col-meta"><span class="col-sum">${fmtINR(sum)}</span></div>`:""}<div class="col-line"></div></div><div class="stack">${cards}</div></div>`;
+  return `<div class="col" data-stage="${s.n}" style="--g:var(${s.v})"><div class="col-head"><div class="row1"><span class="col-num">${String(s.n).padStart(2,"0")}</span><span class="col-name">${esc(s.name)}</span><span class="col-count" title="${leads.length} lead${leads.length===1?"":"s"}">${leads.length}</span></div><div class="col-line"></div></div><div class="stack">${cards}</div></div>`;
 }
 function cardHTML(l){
   const st=STAGES.find(s=>s.n===l.stage)||STAGES[0];
@@ -1353,7 +1407,12 @@ function cardHTML(l){
   const outcomeBadge=outc==="won"?`<span class="c-outcome won"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Won</span>`:outc==="lost"?`<span class="c-outcome lost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Lost</span>`:"";
   const owner=l.responsible?`<div class="c-line c-owner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>${esc(l.responsible)}</div>`:"";
   const ganttBtn=l.schedule?`<button class="c-gantt" data-act="gantt" data-id="${l.id}" title="Open execution schedule (Gantt)" aria-label="Open execution schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18"/><path d="M7 6h9"/><path d="M7 12h13"/><path d="M7 18h6"/></svg></button>`:"";
-  return `<div class="card ${outc}${l.priority?" prio":""}" id="card-${l.id}" data-lead="${l.id}" draggable="true" style="--g:var(${st.v})"><div class="c-top"><span class="c-stage" title="Stage ${String(st.n).padStart(2,"0")} of ${STAGES.length}, ${esc(st.name)}">${String(st.n).padStart(2,"0")}</span><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}${ganttBtn}<span class="c-value">${fmtINR(l.value)}</span></div>${dateBadgeHTML(l)}<span class="c-prod ${prodCls}">${esc(l.product)}</span>${outcomeBadge}${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${driveBtn}<div class="meter">${meter}</div>${foot}</div>`;
+  const folded=isCollapsed(l.id);
+  const toggle=`<button class="c-toggle" data-act="collapse" data-id="${l.id}" aria-expanded="${folded?"false":"true"}" aria-controls="cbody-${l.id}" aria-label="Details for ${esc(l.company)}" title="Collapse or expand this card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`;
+  const body=`<div class="c-body" id="cbody-${l.id}"><span class="c-prod ${prodCls}">${esc(l.product)}</span>${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${driveBtn}<div class="meter">${meter}</div>${foot}</div>`;
+  // the age badge and the won/lost badge sit outside .c-body: folded cards must still carry the
+  // SLA colour and must not signal "won"/"lost" by background tint alone.
+  return `<div class="card ${outc}${l.priority?" prio":""}${folded?" collapsed":""}" id="card-${l.id}" data-lead="${l.id}" draggable="true" style="--g:var(${st.v})"><div class="c-top"><span class="c-stage" title="Stage ${String(st.n).padStart(2,"0")} of ${STAGES.length}, ${esc(st.name)}">${String(st.n).padStart(2,"0")}</span><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}${ganttBtn}<span class="c-value">${fmtINR(l.value)}</span>${toggle}</div><div class="c-brief">${dateBadgeHTML(l)}${outcomeBadge}</div>${body}</div>`;
 }
 function archiveEmptyState(){
   return `<div class="center"><div class="box"><div class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="5" rx="1"/><path d="M4.5 9v10a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/></svg></div><h2>Nothing archived yet</h2><p>Archive a lead from its Edit panel to park it here. Archived leads keep their history but drop off the board and out of the pipeline value.</p><div class="acts"><button class="btn btn-primary" id="archBack">Back to the board</button></div></div></div>`;
@@ -2723,11 +2782,12 @@ $("#boardWrap").addEventListener("drop",e=>{
 });
 $("#boardWrap").addEventListener("click",e=>{
   const t=e.target.closest("[data-act]");
-  if(t){const id=t.dataset.id,act=t.dataset.act;if(act==="next")moveLead(id,1);else if(act==="back")moveLead(id,-1);else if(act==="won")setOutcome(id,"won");else if(act==="lost")setOutcome(id,"lost");else if(act==="reopen")reopen(id);else if(act==="edit")openModal(id);else if(act==="unarchive")setArchived(id,false);else if(act==="gantt")openGantt(id);return;}
-  // click anywhere else on a card opens its editor — but leave links and control buttons alone
+  if(t){const id=t.dataset.id,act=t.dataset.act;if(act==="next")moveLead(id,1);else if(act==="back")moveLead(id,-1);else if(act==="won")setOutcome(id,"won");else if(act==="lost")setOutcome(id,"lost");else if(act==="reopen")reopen(id);else if(act==="edit")openModal(id);else if(act==="unarchive")setArchived(id,false);else if(act==="gantt")openGantt(id);else if(act==="collapse")toggleCardCollapse(id);return;}
+  // click anywhere else on a card folds or unfolds it — but leave links and control buttons
+  // alone. Editing stays one click away on the company name or the Edit button.
   if(e.target.closest("a,button"))return;
   const card=e.target.closest(".card");
-  if(card&&card.id.indexOf("card-")===0)openModal(card.id.slice(5));
+  if(card&&card.id.indexOf("card-")===0)toggleCardCollapse(card.id.slice(5));
 });
 
 /* ---------- init ---------- */
