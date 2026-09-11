@@ -91,3 +91,14 @@ CREATE TABLE IF NOT EXISTS chat_reads (
   last_read_at TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (email, room_id)
 );
+
+-- Key/value configuration for the daily report and the Google integration.
+-- Holds the Google refresh token, the shared calendar id, the report settings
+-- blob, and the "already sent today" marker that keeps a repeated cron firing
+-- from mailing management twice. Secrets that never change (the OAuth client id
+-- and secret) stay in Worker secrets, not here.
+CREATE TABLE IF NOT EXISTS settings (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT ''
+);

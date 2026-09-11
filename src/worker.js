@@ -18,6 +18,12 @@
  *   - SESSION_SECRET : random string used to sign session cookies
  */
 
+import { authUrl, exchangeCode, accessTokenFromRefresh, whoAmI, createCalendar, shareCalendar, redirectUri } from "./google.js";
+import {
+  runDaily, sendDailyReport, syncCalendar, buildReportPdf,
+  getReportSettings, putReportSettings, getSetting, putSetting, delSetting,
+} from "./dbr.js";
+
 const COOKIE = "ycrm_sess";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days, in seconds
 
@@ -33,6 +39,22 @@ export default {
     // Static assets (index.html, etc.). Cloudflare usually serves these before
     // the Worker even runs; this is the fallback for any unmatched route.
     return env.ASSETS.fetch(request);
+  },
+
+  /**
+   * Cron: 0 13 * * * (18:30 IST). Sends the Daily Business Review and syncs the
+   * execution calendar. Never throws — a scheduled handler that rejects is just
+   * a line in the logs nobody reads, so both outcomes are recorded in the
+   * settings table and surfaced in the app instead.
+   */
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      runDaily(env, new Date(event.scheduledTime || Date.now())).catch(async (e) => {
+        try {
+          await putSetting(env, "cron_last_run", JSON.stringify({ at: new Date().toISOString(), error: String(e && e.message) }));
+        } catch (_) {}
+      })
+    );
   },
 };
 
@@ -59,6 +81,231 @@ async function handleApi(request, env, path) {
   if (path === "/api/chat" || path.startsWith("/api/chat/")) {
     return handleChat(request, env, user, path);
   }
+  if (path.startsWith("/api/google/") || path.startsWith("/api/report/") || path.startsWith("/api/calendar/")) {
+    return handleAutomation(request, env, user, path);
+  }
+  return json({ error: "not found" }, 404);
+}
+
+/* ---------- daily report + Google automation ---------------------------------
+ * Everything here is admin-only. These endpoints mint credentials, mail people
+ * outside the company and write to a shared calendar. That is not authority an
+ * ordinary member should hold.
+ * -------------------------------------------------------------------------- */
+/** Signed, short-lived and bound to the user who started the flow, so a
+ *  callback cannot be replayed or fired by a different account. */
+async function makeOAuthState(env, user) {
+  const payload = b64url(new TextEncoder().encode(JSON.stringify({ e: user.email, t: Date.now() })));
+  return payload + "." + (await hmac(env, payload));
+}
+async function readOAuthState(env, state) {
+  const dot = String(state || "").lastIndexOf(".");
+  if (dot < 0) return null;
+  const payload = state.slice(0, dot);
+  if (!timingSafeEqual(state.slice(dot + 1), await hmac(env, payload))) return null;
+  try {
+    const o = JSON.parse(new TextDecoder().decode(b64urlDecode(payload)));
+    if (!o || !o.e || !o.t || Date.now() - o.t > 10 * 60 * 1000) return null;
+    return o;
+  } catch (e) {
+    return null;
+  }
+}
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/** The OAuth callback lands in a browser tab, not in the app's fetch layer, so
+ *  it has to answer with a readable page rather than JSON. */
+function htmlPage(body) {
+  const css =
+    "body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f6f7f8;color:#1c2126;" +
+    "display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}" +
+    "main{background:#fff;border:1px solid #e2e5e8;border-radius:14px;padding:28px 30px;max-width:34rem}" +
+    "h1{font-size:18px;margin:0 0 10px}p{line-height:1.55;margin:0 0 12px;color:#4b5563}" +
+    "a{color:#c2620a;font-weight:600}code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px}";
+  return new Response(
+    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      "<title>Koochie CRM</title><style>" + css + "</style><main>" + body + "</main>",
+    { headers: { "Content-Type": "text/html; charset=utf-8" } }
+  );
+}
+
+async function handleAutomation(request, env, user, path) {
+  if (!(await isAdmin(env, user.email))) return json({ error: "admin only" }, 403);
+  const method = request.method;
+
+  /* --- OAuth --- */
+  if (path === "/api/google/connect" && method === "GET") {
+    if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+      return json({ error: "GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are not set on the Worker" }, 500);
+    }
+    return Response.redirect(authUrl(env, await makeOAuthState(env, user)), 302);
+  }
+
+  if (path === "/api/google/callback" && method === "GET") {
+    const url = new URL(request.url);
+    const err = url.searchParams.get("error");
+    if (err) {
+      return htmlPage("<h1>Google did not grant access</h1><p>It returned <code>" + esc(err) +
+        "</code>. Nothing was saved.</p><p><a href=\"/\">Back to the app</a></p>");
+    }
+    const st = await readOAuthState(env, url.searchParams.get("state"));
+    if (!st || st.e !== user.email) {
+      return htmlPage("<h1>That sign-in link expired</h1><p>Start again from Settings. The link is valid for ten " +
+        "minutes and only for the account that opened it.</p><p><a href=\"/\">Back to the app</a></p>");
+    }
+    try {
+      const tok = await exchangeCode(env, url.searchParams.get("code") || "");
+      if (!tok.refresh_token) {
+        // Google withholds it when a previous grant is still live. Revoking at
+        // myaccount.google.com/permissions makes the next consent mint one.
+        return htmlPage("<h1>Google sent no refresh token</h1><p>That happens when the app is already authorised. " +
+          "Remove it under <a href=\"https://myaccount.google.com/permissions\">Google account permissions</a> and " +
+          "connect again.</p><p><a href=\"/\">Back to the app</a></p>");
+      }
+      await putSetting(env, "google_refresh_token", tok.refresh_token);
+      const account = tok.access_token ? await whoAmI(tok.access_token) : null;
+      if (account) await putSetting(env, "google_account", account);
+      return htmlPage("<h1>Google account connected</h1><p>The Worker will send the Daily Business Report as <b>" +
+        esc(account || "the authorised account") + "</b>.</p><p><a href=\"/\">Back to the app</a></p>");
+    } catch (e) {
+      return htmlPage("<h1>Could not complete the connection</h1><p>" + esc(e.message) +
+        "</p><p><a href=\"/\">Back to the app</a></p>");
+    }
+  }
+
+  if (path === "/api/google/status" && method === "GET") {
+    const [refresh, account, calendarId, calendarSummary, lastSync, lastCron, settings] = await Promise.all([
+      getSetting(env, "google_refresh_token"),
+      getSetting(env, "google_account"),
+      getSetting(env, "google_calendar_id"),
+      getSetting(env, "google_calendar_summary"),
+      getSetting(env, "calendar_last_sync"),
+      getSetting(env, "cron_last_run"),
+      getReportSettings(env),
+    ]);
+    const parse = (v) => { try { return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+    return json({
+      configured: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+      connected: !!refresh,
+      account: account || null,
+      calendarId: calendarId || null,
+      calendarSummary: calendarSummary || null,
+      redirectUri: redirectUri(env),
+      lastSync: parse(lastSync),
+      lastCron: parse(lastCron),
+      settings,
+    });
+  }
+
+  if (path === "/api/google/disconnect" && method === "POST") {
+    await Promise.all([delSetting(env, "google_refresh_token"), delSetting(env, "google_account")]);
+    return json({ ok: true });
+  }
+
+  /* --- report --- */
+  if (path === "/api/report/settings") {
+    if (method === "GET") return json(await getReportSettings(env));
+    if (method === "PUT" || method === "POST") {
+      let body;
+      try { body = await request.json(); } catch (e) { return json({ error: "invalid JSON" }, 400); }
+      const clean = {};
+      for (const k of ["enabled", "calendarEnabled"]) if (k in body) clean[k] = !!body[k];
+      for (const k of ["subject", "greeting", "body", "signoff", "title", "orgName"]) {
+        if (k in body) clean[k] = String(body[k] == null ? "" : body[k]);
+      }
+      for (const k of ["to", "cc"]) {
+        if (!(k in body)) continue;
+        const list = Array.isArray(body[k]) ? body[k] : String(body[k] || "").split(/[,;\s]+/);
+        clean[k] = list.map((x) => String(x).trim().toLowerCase()).filter((x) => EMAIL_RE.test(x));
+      }
+      return json(await putReportSettings(env, clean));
+    }
+    return json({ error: "method not allowed" }, 405);
+  }
+
+  // The PDF on demand, with no mail involved — the safe way to review a change.
+  if (path === "/api/report/preview" && method === "GET") {
+    const d = new URL(request.url).searchParams.get("date");
+    const now = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(d + "T13:00:00Z") : new Date();
+    try {
+      const { bytes, filename } = await buildReportPdf(env, now);
+      return new Response(bytes, {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": 'inline; filename="' + filename + '"',
+          "Cache-Control": "no-store",
+        },
+      });
+    } catch (e) {
+      return json({ error: e.message }, 500);
+    }
+  }
+
+  if (path === "/api/report/test" && method === "POST") {
+    let body = {};
+    try { body = await request.json(); } catch (e) {}
+    const to = String((body && body.to) || user.email).trim().toLowerCase();
+    if (!EMAIL_RE.test(to)) return json({ error: "enter a valid email address" }, 400);
+    try {
+      return json(await sendDailyReport(env, {
+        to: [to],
+        testNote: "TEST RUN - sent to you only. This did not go to the report's recipients.",
+      }));
+    } catch (e) {
+      return json({ error: e.message }, 500);
+    }
+  }
+
+  // Sends the real thing to the real list, now. Deliberately a separate route
+  // from the test send, so "mail it to me" is never one typo away from "mail it
+  // to management".
+  if (path === "/api/report/send-now" && method === "POST") {
+    try {
+      const r = await sendDailyReport(env, {});
+      await putSetting(env, "report_last_sent_day", r.dayKey);
+      return json(r);
+    } catch (e) {
+      return json({ error: e.message }, 500);
+    }
+  }
+
+  /* --- calendar --- */
+  if (path === "/api/calendar/create" && method === "POST") {
+    let body = {};
+    try { body = await request.json(); } catch (e) {}
+    const refresh = await getSetting(env, "google_refresh_token");
+    if (!refresh) return json({ error: "connect the Google account first" }, 400);
+    try {
+      const accessToken = await accessTokenFromRefresh(env, refresh);
+      const summary = String((body && body.summary) || "Koochie Execution Schedule").trim();
+      const cal = await createCalendar(accessToken, summary);
+      await putSetting(env, "google_calendar_id", cal.id);
+      await putSetting(env, "google_calendar_summary", cal.summary || summary);
+
+      // Sharing is opt-in per request, because it mails real people.
+      const shared = [], failed = [];
+      if (body && body.shareWithTeam) {
+        const rs = await env.DB.prepare("SELECT email FROM users").all();
+        for (const row of (rs && rs.results) || []) {
+          try { await shareCalendar(accessToken, cal.id, row.email, "reader"); shared.push(row.email); }
+          catch (e) { failed.push(row.email + ": " + e.message); }
+        }
+      }
+      return json({ ok: true, calendarId: cal.id, summary: cal.summary || summary, shared, failed });
+    } catch (e) {
+      return json({ error: e.message }, 500);
+    }
+  }
+
+  if (path === "/api/calendar/sync" && method === "POST") {
+    try { return json(await syncCalendar(env)); }
+    catch (e) { return json({ error: e.message }, 500); }
+  }
+
   return json({ error: "not found" }, 404);
 }
 
