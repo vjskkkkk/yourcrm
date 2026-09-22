@@ -323,8 +323,12 @@
   .c-drive svg{width:var(--icon-xs);height:var(--icon-xs)} .c-drive:hover{text-decoration:underline}
   /* BOQ Maker link: the quote button and the quote-ready light (red / green; grey = BOQ Maker unreachable) */
   .c-links{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4)} .c-links .c-drive{margin-top:var(--sp-3)}
-  .c-light{width:10px;height:10px;border-radius:50%;flex:none;margin-left:var(--sp-1);box-shadow:0 0 0 2px var(--surface)}
-  .c-light.green{background:var(--won)} .c-light.red{background:var(--lost)} .c-light.grey{background:var(--faint)}
+  .c-quote{display:inline-flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-3xs);font-weight:700;letter-spacing:.03em;
+    text-transform:uppercase;padding:var(--sp-1) var(--sp-3);border-radius:var(--r-sm);border:1px solid transparent;white-space:nowrap}
+  .c-quote svg{width:var(--icon-xs);height:var(--icon-xs);flex:none}
+  .c-quote.green{background:var(--won-btn-bg);color:var(--won);border-color:var(--won-btn-border)}
+  .c-quote.red{background:var(--lost-btn-bg);color:var(--lost);border-color:var(--lost-btn-border)}
+  .c-quote.grey{color:var(--faint);border-color:var(--border);border-style:dashed}
   .meter{display:flex;gap:1.5px;margin-top:var(--sp-5)}
   .seg{flex:1;height:4px;border-radius:1.5px;background:var(--meter-track)}
   .seg.fill{background:var(--g)}
@@ -1264,6 +1268,22 @@ function quoteLightTitle(l,light){
   const state=q.ready?"Quote "+no+" issued. Safe to move on.":"Quote "+no+" is "+String(q.status).replace(/_/g," ")+(q.missing&&q.missing.length?"; still missing: "+q.missing.join(", "):"")+". Not issued yet.";
   return light==="grey"?state+" (last known; BOQ Maker not reachable)":state;
 }
+/* The card's quote badge: says what it means rather than colour alone, and carries the detail in its tooltip. */
+const QUOTE_ICON={
+  green:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+  red:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  grey:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>',
+};
+function quoteBadgeHTML(l){
+  const light=quoteLight(l);
+  if(!light)return "";
+  const q=quoteStatus[l.id]||{};
+  const rev=q.revision?" R"+q.revision:"";
+  const label=(q.ready?"Quote issued":"Quote pending")+rev;
+  const title=quoteLightTitle(l,light);
+  return `<span class="c-quote ${light}" title="${esc(title)}">${QUOTE_ICON[light]}${esc(label)}</span>`;
+}
+
 /* Refuse a forward move that leaves Quote Preparation (or jumps past it) while the lead's quote is not issued.
    A lead with no quote in the BOQ Maker is never blocked: quotes made elsewhere, and the leads that were already
    past this stage when the link was built, must keep moving as before. */
@@ -1493,8 +1513,7 @@ function cardHTML(l){
   // Only where it is the next thing to do: the Quote Preparation column, plus any card whose quote already lives in
   // the BOQ Maker (there it reads "Open quote"). Leads quoted the old way keep their cards as they were.
   const quoteBtn=isOpen(l)&&!isArchived(l)&&(l.stage===QUOTE_PREP_STAGE||quoteStatus[l.id])?`<a class="c-drive" href="${BOQ_URL}/crm/leads/${encodeURIComponent(l.id)}" target="_blank" rel="noopener" title="Open this lead's quote in the BOQ Maker (starts one, prefilled, on the first click)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>${quoteStatus[l.id]?"Open quote":"Prepare quote"}</a>`:"";
-  const light=quoteLight(l);
-  const lightDot=light?`<span class="c-light ${light}" role="img" title="${esc(quoteLightTitle(l,light))}" aria-label="${esc(quoteLightTitle(l,light))}"></span>`:"";
+  const quoteBadge=quoteBadgeHTML(l);
   const driveBtn=l.drive?`<a class="c-drive" href="${esc(l.drive)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></svg>Quote / design folder</a>`:"";
   const flag=l.priority?`<span class="c-flag" title="Priority"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></span>`:"";
   const outcomeBadge=outc==="won"?`<span class="c-outcome won"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Won</span>`:outc==="lost"?`<span class="c-outcome lost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Lost</span>`:"";
@@ -1505,7 +1524,7 @@ function cardHTML(l){
   const body=`<div class="c-body" id="cbody-${l.id}"><span class="c-prod ${prodCls}">${esc(l.product)}</span>${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${quoteBtn||driveBtn?`<div class="c-links">${quoteBtn}${driveBtn}</div>`:""}<div class="meter">${meter}</div>${foot}</div>`;
   // the age badge and the won/lost badge sit outside .c-body: folded cards must still carry the
   // SLA colour and must not signal "won"/"lost" by background tint alone.
-  return `<div class="card ${outc}${l.priority?" prio":""}${folded?" collapsed":""}" id="card-${l.id}" data-lead="${l.id}" draggable="true" style="--g:var(${st.v})"><div class="c-top"><span class="c-stage" title="Stage ${String(st.n).padStart(2,"0")} of ${STAGES.length}, ${esc(st.name)}">${String(st.n).padStart(2,"0")}</span><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}${ganttBtn}<span class="c-value">${fmtINR(l.value)}</span>${lightDot}${toggle}</div><div class="c-brief">${dateBadgeHTML(l)}${outcomeBadge}</div>${body}</div>`;
+  return `<div class="card ${outc}${l.priority?" prio":""}${folded?" collapsed":""}" id="card-${l.id}" data-lead="${l.id}" draggable="true" style="--g:var(${st.v})"><div class="c-top"><span class="c-stage" title="Stage ${String(st.n).padStart(2,"0")} of ${STAGES.length}, ${esc(st.name)}">${String(st.n).padStart(2,"0")}</span><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}${ganttBtn}<span class="c-value">${fmtINR(l.value)}</span>${toggle}</div><div class="c-brief">${dateBadgeHTML(l)}${quoteBadge}${outcomeBadge}</div>${body}</div>`;
 }
 function archiveEmptyState(){
   return `<div class="center"><div class="box"><div class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="5" rx="1"/><path d="M4.5 9v10a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/></svg></div><h2>Nothing archived yet</h2><p>Archive a lead from its Edit panel to park it here. Archived leads keep their history but drop off the board and out of the pipeline value.</p><div class="acts"><button class="btn btn-primary" id="archBack">Back to the board</button></div></div></div>`;
