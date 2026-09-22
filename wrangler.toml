@@ -14,6 +14,12 @@ binding = "DB"
 database_name = "yourcrm"
 database_id = "c694ab30-7f29-48d3-b72b-03b4031ffa46"
 
+# BOQ Maker link: asks the koochie-boq Worker which leads have an issued quote
+# (the card's red/green light). Calls carry the INTEGRATION_SECRET secret.
+[[services]]
+binding = "BOQ"
+service = "koochie-boq"
+
 # Builds and files the daily report. 13:00 UTC = 18:30 IST; India has no
 # daylight saving, so the offset is fixed and needs no seasonal adjustment.
 [triggers]
