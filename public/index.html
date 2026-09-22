@@ -321,6 +321,10 @@
   .c-notes{font-size:var(--fs-xs);color:var(--muted);margin-top:var(--sp-3);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .c-drive{display:inline-flex;align-items:center;gap:var(--sp-2);margin-top:var(--sp-3);font-size:var(--fs-2xs);color:var(--accent-deep);font-weight:500;text-decoration:none}
   .c-drive svg{width:var(--icon-xs);height:var(--icon-xs)} .c-drive:hover{text-decoration:underline}
+  /* BOQ Maker link: the quote button and the quote-ready light (red / green; grey = BOQ Maker unreachable) */
+  .c-links{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4)} .c-links .c-drive{margin-top:var(--sp-3)}
+  .c-light{width:10px;height:10px;border-radius:50%;flex:none;margin-left:var(--sp-1);box-shadow:0 0 0 2px var(--surface)}
+  .c-light.green{background:var(--won)} .c-light.red{background:var(--lost)} .c-light.grey{background:var(--faint)}
   .meter{display:flex;gap:1.5px;margin-top:var(--sp-5)}
   .seg{flex:1;height:4px;border-radius:1.5px;background:var(--meter-track)}
   .seg.fill{background:var(--g)}
@@ -956,7 +960,8 @@ const GVAR={"Intake":"--g-intake","Design & Quote":"--g-design","Client":"--g-cl
 // Named anchors, so nothing below has to hard-code a stage number.
 const FINAL_STAGE=STAGES[STAGES.length-1].n;                        // Closed
 const QUOTE_STAGE=STAGES.find(s=>s.name==="Quote with Client").n;   // SLA clock stops here
-const REOPEN_STAGE=STAGES.find(s=>s.name==="Negotiation").n;        // where a reopened deal lands
+const REOPEN_STAGE=STAGES.find(s=>s.name==="Negotiation").n;
+const QUOTE_PREP_STAGE=STAGES.find(s=>s.name==="Quote Preparation").n; // BOQ Maker gate: cannot leave while the light is red        // where a reopened deal lands
 
 /* Stage model v2 — "Design & Quote Prep" split into Design Preparation + Quote
    Preparation, and the four Internal Approvals stages (old 05-08) dropped. Leads
@@ -1175,7 +1180,7 @@ async function enterApp(user){
   $("#filebar").style.display="flex";
   $("#fileName").textContent="Synced · cloud";
   $("#changeBtn").style.display="none";
-  try{await serverLoad();setSave("saved");}
+  try{await serverLoad();setSave("saved");loadQuoteStatus();}
   catch(e){
     if(e.code===401){showAuth("login");return;}
     try{const t=localStorage.getItem(LS_KEY);adoptLeads(t?JSON.parse(t):[]);}catch(_){state.leads=[];}
@@ -1224,7 +1229,53 @@ function startPolling(){stopPolling();if(MODE!=="server")return;pollTick=0;pollT
 function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}}
 /* keep SLA colours/sizes advancing even with no other activity */
 setInterval(()=>{if(connected&&!$("#overlay").classList.contains("show"))renderBoard();},60000);
+/* ---------- BOQ Maker link ----------
+   The BOQ Maker prepares quotes. Each open card links to it ("Prepare quote"); the first click there starts a
+   quote prefilled from this lead. quoteStatus maps lead id -> {ready,status,quoteNo,revision,missing} for leads that
+   have one; it comes from the BOQ Maker through /api/quote-status. Green = the quote PDF is issued with every client
+   detail; red = not yet. A card may not move forward out of Quote Preparation while red. When the BOQ Maker can't be
+   reached the light is grey and nothing is blocked, so an outage there never freezes this board. */
+const BOQ_URL="https://koochie-boq.vikramjit.workers.dev";
+let quoteStatus={};let quoteStatusOk=false;
+async function loadQuoteStatus(){
+  if(MODE!=="server")return;
+  try{
+    const r=await fetch("/api/quote-status",{cache:"no-store"});
+    if(!r.ok){quoteStatusOk=false;return;}
+    const d=await r.json();
+    const next=d.unavailable?{}:(d.leads||{});const ok=!d.unavailable;
+    if(ok!==quoteStatusOk||JSON.stringify(next)!==JSON.stringify(quoteStatus)){quoteStatus=next;quoteStatusOk=ok;if(connected)renderBoard();}
+  }catch(e){if(quoteStatusOk){quoteStatusOk=false;if(connected)renderBoard();}}
+}
+/* "green" | "red" | "grey" | "" (no light) */
+function quoteLight(l){
+  const q=quoteStatus[l.id];
+  if(!q&&!(isOpen(l)&&l.stage>=QUOTE_PREP_STAGE))return "";
+  if(!quoteStatusOk)return "grey";
+  return q&&q.ready?"green":"red";
+}
+function quoteLightTitle(l,light){
+  const q=quoteStatus[l.id];
+  if(light==="grey")return "Quote status unavailable (BOQ Maker not reachable)";
+  if(!q)return "No quote yet. Use Prepare quote on this card.";
+  const no=q.quoteNo+(q.revision?" R"+q.revision:"");
+  if(q.ready)return "Quote "+no+" issued with all details. Safe to move on.";
+  return "Quote "+no+" is "+String(q.status).replace(/_/g," ")+(q.missing&&q.missing.length?"; missing: "+q.missing.join(", "):"")+". Not issued yet.";
+}
+/* Refuse a forward move that leaves Quote Preparation (or jumps past it) while the light is red. */
+function quoteGateBlocks(l,toStage){
+  if(!(l.stage<=QUOTE_PREP_STAGE&&toStage>QUOTE_PREP_STAGE))return false;
+  if(!quoteStatusOk)return false;                         // BOQ Maker unreachable: never block
+  const q=quoteStatus[l.id];
+  if(q&&q.ready)return false;
+  alert(q
+    ?"“"+l.company+"” can't leave Quote Preparation yet. "+quoteLightTitle(l,"red")+"\n\nIssue the quote PDF in the BOQ Maker first. The light turns green within a few seconds."
+    :"“"+l.company+"” has no quote yet. Use Prepare quote on the card, and issue the PDF in the BOQ Maker before moving past Quote Preparation.");
+  return true;
+}
+
 async function pollRefresh(){
+  loadQuoteStatus();
   if(MODE!=="server"||!connected)return;
   if($("#overlay").classList.contains("show"))return;   // don't yank data mid-edit
   if(saveTimer)return;                                    // a local save is queued
@@ -1437,6 +1488,9 @@ function cardHTML(l){
   else if(l.stage===FINAL_STAGE&&!l.outcome){foot=`<div class="decide"><button class="b-won" data-act="won" data-id="${l.id}">Won</button><button class="b-lost" data-act="lost" data-id="${l.id}">Lost</button></div>`;}
   else if(l.stage===FINAL_STAGE&&l.outcome){foot=`<button class="reopen" data-act="reopen" data-id="${l.id}">Reopen deal</button>`;}
   else{foot=`<div class="c-foot"><button class="nav fwd" data-act="back" data-id="${l.id}" ${l.stage<=1?"disabled":""} title="Move back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><button class="nav" data-act="next" data-id="${l.id}" title="Advance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button><button class="edit" data-act="edit" data-id="${l.id}">Edit</button><span class="ago">${ago(l.updatedAt)}</span></div>`;}
+  const quoteBtn=isOpen(l)&&!isArchived(l)?`<a class="c-drive" href="${BOQ_URL}/crm/leads/${encodeURIComponent(l.id)}" target="_blank" rel="noopener" title="Open this lead's quote in the BOQ Maker (starts one, prefilled, on the first click)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>${quoteStatus[l.id]?"Open quote":"Prepare quote"}</a>`:"";
+  const light=quoteLight(l);
+  const lightDot=light?`<span class="c-light ${light}" role="img" title="${esc(quoteLightTitle(l,light))}" aria-label="${esc(quoteLightTitle(l,light))}"></span>`:"";
   const driveBtn=l.drive?`<a class="c-drive" href="${esc(l.drive)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></svg>Quote / design folder</a>`:"";
   const flag=l.priority?`<span class="c-flag" title="Priority"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></span>`:"";
   const outcomeBadge=outc==="won"?`<span class="c-outcome won"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Won</span>`:outc==="lost"?`<span class="c-outcome lost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Lost</span>`:"";
@@ -1444,10 +1498,10 @@ function cardHTML(l){
   const ganttBtn=l.schedule?`<button class="c-gantt" data-act="gantt" data-id="${l.id}" title="Open execution schedule (Gantt)" aria-label="Open execution schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18"/><path d="M7 6h9"/><path d="M7 12h13"/><path d="M7 18h6"/></svg></button>`:"";
   const folded=isCollapsed(l.id);
   const toggle=`<button class="c-toggle" data-act="collapse" data-id="${l.id}" aria-expanded="${folded?"false":"true"}" aria-controls="cbody-${l.id}" aria-label="Details for ${esc(l.company)}" title="Collapse or expand this card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`;
-  const body=`<div class="c-body" id="cbody-${l.id}"><span class="c-prod ${prodCls}">${esc(l.product)}</span>${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${driveBtn}<div class="meter">${meter}</div>${foot}</div>`;
+  const body=`<div class="c-body" id="cbody-${l.id}"><span class="c-prod ${prodCls}">${esc(l.product)}</span>${l.contact?`<div class="c-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"/></svg>${esc(l.contact)}<span class="src">${esc(l.source||"")}</span></div>`:`<div class="c-line"><span class="src" style="margin-left:0">${esc(l.source||"")}</span></div>`}${owner}${l.notes?`<div class="c-notes">${esc(l.notes)}</div>`:""}${quoteBtn||driveBtn?`<div class="c-links">${quoteBtn}${driveBtn}</div>`:""}<div class="meter">${meter}</div>${foot}</div>`;
   // the age badge and the won/lost badge sit outside .c-body: folded cards must still carry the
   // SLA colour and must not signal "won"/"lost" by background tint alone.
-  return `<div class="card ${outc}${l.priority?" prio":""}${folded?" collapsed":""}" id="card-${l.id}" data-lead="${l.id}" draggable="true" style="--g:var(${st.v})"><div class="c-top"><span class="c-stage" title="Stage ${String(st.n).padStart(2,"0")} of ${STAGES.length}, ${esc(st.name)}">${String(st.n).padStart(2,"0")}</span><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}${ganttBtn}<span class="c-value">${fmtINR(l.value)}</span>${toggle}</div><div class="c-brief">${dateBadgeHTML(l)}${outcomeBadge}</div>${body}</div>`;
+  return `<div class="card ${outc}${l.priority?" prio":""}${folded?" collapsed":""}" id="card-${l.id}" data-lead="${l.id}" draggable="true" style="--g:var(${st.v})"><div class="c-top"><span class="c-stage" title="Stage ${String(st.n).padStart(2,"0")} of ${STAGES.length}, ${esc(st.name)}">${String(st.n).padStart(2,"0")}</span><span class="c-company" data-act="edit" data-id="${l.id}">${esc(l.company)}</span>${flag}${ganttBtn}<span class="c-value">${fmtINR(l.value)}</span>${lightDot}${toggle}</div><div class="c-brief">${dateBadgeHTML(l)}${outcomeBadge}</div>${body}</div>`;
 }
 function archiveEmptyState(){
   return `<div class="center"><div class="box"><div class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="5" rx="1"/><path d="M4.5 9v10a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/></svg></div><h2>Nothing archived yet</h2><p>Archive a lead from its Edit panel to park it here. Archived leads keep their history but drop off the board and out of the pipeline value.</p><div class="acts"><button class="btn btn-primary" id="archBack">Back to the board</button></div></div></div>`;
@@ -1464,11 +1518,12 @@ function setStage(id,stage){
   const l=state.leads.find(x=>x.id===id);if(!l)return;
   stage=Math.max(1,Math.min(FINAL_STAGE,Number(stage)||1));
   if(l.stage===stage)return;
+  if(quoteGateBlocks(l,stage))return;
   l.stage=stage;if(l.stage<FINAL_STAGE)l.outcome="";
   stampQuoted(l);touch(l);save();render();
 }
-function moveLead(id,dir){const l=state.leads.find(x=>x.id===id);if(!l)return;l.stage=Math.max(1,Math.min(FINAL_STAGE,l.stage+dir));if(l.stage<FINAL_STAGE)l.outcome="";stampQuoted(l);touch(l);save();render();}
-function setOutcome(id,o){const l=state.leads.find(x=>x.id===id);if(!l)return;l.stage=FINAL_STAGE;l.outcome=o;stampQuoted(l);touch(l);save();render();}
+function moveLead(id,dir){const l=state.leads.find(x=>x.id===id);if(!l)return;if(quoteGateBlocks(l,Math.min(FINAL_STAGE,l.stage+dir)))return;l.stage=Math.max(1,Math.min(FINAL_STAGE,l.stage+dir));if(l.stage<FINAL_STAGE)l.outcome="";stampQuoted(l);touch(l);save();render();}
+function setOutcome(id,o){const l=state.leads.find(x=>x.id===id);if(!l)return;if(quoteGateBlocks(l,FINAL_STAGE))return;l.stage=FINAL_STAGE;l.outcome=o;stampQuoted(l);touch(l);save();render();}
 function setArchived(id,on){const l=state.leads.find(x=>x.id===id);if(!l)return;if(on)l.archived=true;else delete l.archived;touch(l);save();render();}
 function reopen(id){const l=state.leads.find(x=>x.id===id);if(!l)return;l.outcome="";l.stage=REOPEN_STAGE;stampQuoted(l);touch(l);save();render();}
 
@@ -1490,7 +1545,7 @@ function saveLead(){
   const company=$("#f_company").value.trim();
   if(!company){$("#formErr").style.display="block";$("#f_company").focus();return;}
   const data={company,product:$("#f_product").value,value:Number($("#f_value").value)||0,contact:$("#f_contact").value.trim(),source:$("#f_source").value,phone:$("#f_phone").value.trim(),email:$("#f_email").value.trim(),responsible:$("#f_responsible").value.trim(),priority:$("#f_priority").checked,stage:Number($("#f_stage").value)||1,drive:$("#f_drive").value.trim(),notes:$("#f_notes").value.trim()};
-  if(editingId){const l=state.leads.find(x=>x.id===editingId);Object.assign(l,data);if(l.stage<FINAL_STAGE)l.outcome="";stampQuoted(l);touch(l);}
+  if(editingId){const l=state.leads.find(x=>x.id===editingId);if(quoteGateBlocks(l,data.stage)){$("#f_stage").value=l.stage;return;}Object.assign(l,data);if(l.stage<FINAL_STAGE)l.outcome="";stampQuoted(l);touch(l);}
   else{const l={id:uid(),sv:STAGE_V,outcome:"",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),...data};stampQuoted(l);state.leads.push(l);}
   save();closeModal();render();
 }
@@ -2859,7 +2914,7 @@ $("#boardWrap").addEventListener("click",e=>{
     $("#filebar").style.display="flex";
     $("#fileName").textContent="Synced · cloud";
     $("#changeBtn").style.display="none";
-    try{await serverLoad();setSave("saved");}
+    try{await serverLoad();setSave("saved");loadQuoteStatus();}
     catch(e){
       if(e.code===401){showAuth("login");return;}   // cloud: needs sign-in
       // server unreachable mid-session — fall back to last cache

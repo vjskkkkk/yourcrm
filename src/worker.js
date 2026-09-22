@@ -16,6 +16,8 @@
  * Secrets (set with `wrangler secret put ...`):
  *   - APP_PASSWORD   : the signup invite code (formerly the shared login password)
  *   - SESSION_SECRET : random string used to sign session cookies
+ *   - INTEGRATION_SECRET : shared with the BOQ Maker Worker (koochie-boq); see
+ *     "BOQ Maker link" below. The BOQ service binding is in wrangler.toml.
  */
 
 import {
@@ -70,6 +72,10 @@ async function handleApi(request, env, path) {
     return handleReports(request, env, await sessionUser(request, env), path);
   }
 
+  // Called by the BOQ Maker Worker over its service binding, never by a
+  // browser: carries the shared secret instead of a session cookie.
+  if (path.startsWith("/api/integration/")) return handleIntegration(request, env, path);
+
   // Everything below requires a signed-in user.
   const user = await sessionUser(request, env);
   if (!user) return json({ error: "unauthorized" }, 401);
@@ -88,7 +94,55 @@ async function handleApi(request, env, path) {
   if (path === "/api/chat" || path.startsWith("/api/chat/")) {
     return handleChat(request, env, user, path);
   }
+  if (path === "/api/quote-status") {
+    if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
+    return quoteStatus(env);
+  }
   return json({ error: "not found" }, 404);
+}
+
+/* ---------- BOQ Maker link ---------------------------------------------------
+ * The BOQ Maker (koochie-boq Worker) prepares quotes. A lead card's "Prepare
+ * quote" link opens it; on the first click it reads the lead from
+ * /api/integration/leads/:id to prefill the quote. The card's red/green light
+ * comes from /api/quote-status, which asks the BOQ Maker which leads have an
+ * issued, complete quote.
+ *
+ * Neither app writes into the other. In particular the BOQ Maker never edits a
+ * lead: the board is one blob saved whole by each browser (putBlob), so a
+ * server-side edit would be overwritten by the next save.
+ * -------------------------------------------------------------------------- */
+const INTEGRATION_HEADER = "X-Integration-Secret";
+
+async function handleIntegration(request, env, path) {
+  const supplied = request.headers.get(INTEGRATION_HEADER) || "";
+  if (!env.INTEGRATION_SECRET || !supplied || !timingSafeEqual(supplied, env.INTEGRATION_SECRET)) {
+    return json({ error: "forbidden" }, 403);
+  }
+  const m = path.match(/^\/api\/integration\/leads\/([^/]+)$/);
+  if (!m || request.method !== "GET") return json({ error: "not found" }, 404);
+  let id;
+  try { id = decodeURIComponent(m[1]); } catch (_) { return json({ error: "not found" }, 404); }
+  const row = await env.DB.prepare("SELECT data FROM board WHERE id = 1").first();
+  let leads = [];
+  try { leads = JSON.parse((row && row.data) || "[]"); } catch (_) {}
+  const lead = Array.isArray(leads) ? leads.find((l) => l && l.id === id) : null;
+  if (!lead) return json({ error: "not found" }, 404);
+  // Only what a quote needs; value, stage, owner and the rest stay here.
+  const s = (v) => (typeof v === "string" ? v : "");
+  return json({ id: lead.id, company: s(lead.company), contact: s(lead.contact), phone: s(lead.phone), email: s(lead.email), product: s(lead.product), notes: s(lead.notes) });
+}
+
+async function quoteStatus(env) {
+  if (!env.BOQ || !env.INTEGRATION_SECRET) return json({ leads: {}, unavailable: true, reason: "not configured" });
+  try {
+    const res = await env.BOQ.fetch("https://boq/api/integration/crm/status", { headers: { [INTEGRATION_HEADER]: env.INTEGRATION_SECRET } });
+    if (!res.ok) return json({ leads: {}, unavailable: true, reason: `BOQ Maker answered ${res.status}` });
+    const body = await res.json();
+    return new Response(JSON.stringify({ leads: body.leads || {} }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  } catch (e) {
+    return json({ leads: {}, unavailable: true, reason: String(e && e.message) });
+  }
 }
 
 /* ---------- stored daily reports -------------------------------------------
