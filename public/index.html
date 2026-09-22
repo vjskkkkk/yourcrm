@@ -1232,9 +1232,10 @@ setInterval(()=>{if(connected&&!$("#overlay").classList.contains("show"))renderB
 /* ---------- BOQ Maker link ----------
    The BOQ Maker prepares quotes. Each open card links to it ("Prepare quote"); the first click there starts a
    quote prefilled from this lead. quoteStatus maps lead id -> {ready,status,quoteNo,revision,missing} for leads that
-   have one; it comes from the BOQ Maker through /api/quote-status. Green = the quote PDF is issued with every client
-   detail; red = not yet. A card may not move forward out of Quote Preparation while red. When the BOQ Maker can't be
-   reached the light is grey and nothing is blocked, so an outage there never freezes this board. */
+   have one; it comes from the BOQ Maker through /api/quote-status. Green = that quote's PDF is issued; red = not yet;
+   no light at all for a lead with no quote there, so leads quoted before this link existed are untouched. A card may
+   not move forward out of Quote Preparation while its own quote is red. When the BOQ Maker can't be reached the light
+   goes grey (last known state) and nothing is blocked, so an outage there never freezes this board. */
 const BOQ_URL="https://koochie-boq.vikramjit.workers.dev";
 let quoteStatus={};let quoteStatusOk=false;
 async function loadQuoteStatus(){
@@ -1243,34 +1244,35 @@ async function loadQuoteStatus(){
     const r=await fetch("/api/quote-status",{cache:"no-store"});
     if(!r.ok){quoteStatusOk=false;return;}
     const d=await r.json();
-    const next=d.unavailable?{}:(d.leads||{});const ok=!d.unavailable;
+    const next=d.unavailable?quoteStatus:(d.leads||{});const ok=!d.unavailable;
     if(ok!==quoteStatusOk||JSON.stringify(next)!==JSON.stringify(quoteStatus)){quoteStatus=next;quoteStatusOk=ok;if(connected)renderBoard();}
   }catch(e){if(quoteStatusOk){quoteStatusOk=false;if(connected)renderBoard();}}
 }
-/* "green" | "red" | "grey" | "" (no light) */
+/* "green" | "red" | "grey" | "" (no light).
+   Only a lead whose quote lives in the BOQ Maker gets a light: leads quoted before this link existed (and leads
+   with no quote yet) look exactly as they always did. Grey means the last known state is stale. */
 function quoteLight(l){
   const q=quoteStatus[l.id];
-  if(!q&&!(isOpen(l)&&l.stage>=QUOTE_PREP_STAGE))return "";
+  if(!q)return "";
   if(!quoteStatusOk)return "grey";
-  return q&&q.ready?"green":"red";
+  return q.ready?"green":"red";
 }
 function quoteLightTitle(l,light){
   const q=quoteStatus[l.id];
-  if(light==="grey")return "Quote status unavailable (BOQ Maker not reachable)";
-  if(!q)return "No quote yet. Use Prepare quote on this card.";
+  if(!q)return "";
   const no=q.quoteNo+(q.revision?" R"+q.revision:"");
-  if(q.ready)return "Quote "+no+" issued with all details. Safe to move on.";
-  return "Quote "+no+" is "+String(q.status).replace(/_/g," ")+(q.missing&&q.missing.length?"; missing: "+q.missing.join(", "):"")+". Not issued yet.";
+  const state=q.ready?"Quote "+no+" issued. Safe to move on.":"Quote "+no+" is "+String(q.status).replace(/_/g," ")+(q.missing&&q.missing.length?"; still missing: "+q.missing.join(", "):"")+". Not issued yet.";
+  return light==="grey"?state+" (last known; BOQ Maker not reachable)":state;
 }
-/* Refuse a forward move that leaves Quote Preparation (or jumps past it) while the light is red. */
+/* Refuse a forward move that leaves Quote Preparation (or jumps past it) while the lead's quote is not issued.
+   A lead with no quote in the BOQ Maker is never blocked: quotes made elsewhere, and the leads that were already
+   past this stage when the link was built, must keep moving as before. */
 function quoteGateBlocks(l,toStage){
   if(!(l.stage<=QUOTE_PREP_STAGE&&toStage>QUOTE_PREP_STAGE))return false;
   if(!quoteStatusOk)return false;                         // BOQ Maker unreachable: never block
   const q=quoteStatus[l.id];
-  if(q&&q.ready)return false;
-  alert(q
-    ?"“"+l.company+"” can't leave Quote Preparation yet. "+quoteLightTitle(l,"red")+"\n\nIssue the quote PDF in the BOQ Maker first. The light turns green within a few seconds."
-    :"“"+l.company+"” has no quote yet. Use Prepare quote on the card, and issue the PDF in the BOQ Maker before moving past Quote Preparation.");
+  if(!q||q.ready)return false;
+  alert("“"+l.company+"” can't leave Quote Preparation yet. "+quoteLightTitle(l,"red")+"\n\nIssue the quote PDF in the BOQ Maker first. The light turns green within a few seconds.");
   return true;
 }
 

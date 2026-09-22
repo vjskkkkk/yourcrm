@@ -119,14 +119,24 @@ async function handleIntegration(request, env, path) {
   if (!env.INTEGRATION_SECRET || !supplied || !timingSafeEqual(supplied, env.INTEGRATION_SECRET)) {
     return json({ error: "forbidden" }, 403);
   }
-  const m = path.match(/^\/api\/integration\/leads\/([^/]+)$/);
-  if (!m || request.method !== "GET") return json({ error: "not found" }, 404);
-  let id;
-  try { id = decodeURIComponent(m[1]); } catch (_) { return json({ error: "not found" }, 404); }
+  if (request.method !== "GET") return json({ error: "not found" }, 404);
   const row = await env.DB.prepare("SELECT data FROM board WHERE id = 1").first();
   let leads = [];
   try { leads = JSON.parse((row && row.data) || "[]"); } catch (_) {}
-  const lead = Array.isArray(leads) ? leads.find((l) => l && l.id === id) : null;
+  if (!Array.isArray(leads)) leads = [];
+
+  // The open board, for the BOQ Maker's "link this quote to a CRM lead" picker.
+  if (path === "/api/integration/leads") {
+    const s = (v) => (typeof v === "string" ? v : "");
+    const open = leads.filter((l) => l && l.id && !l.archived);
+    return json({ leads: open.map((l) => ({ id: l.id, company: s(l.company), contact: s(l.contact), product: s(l.product), stage: Number(l.stage) || 1, outcome: s(l.outcome) })) });
+  }
+
+  const m = path.match(/^\/api\/integration\/leads\/([^/]+)$/);
+  if (!m) return json({ error: "not found" }, 404);
+  let id;
+  try { id = decodeURIComponent(m[1]); } catch (_) { return json({ error: "not found" }, 404); }
+  const lead = leads.find((l) => l && l.id === id);
   if (!lead) return json({ error: "not found" }, 404);
   // Only what a quote needs; value, stage, owner and the rest stay here.
   const s = (v) => (typeof v === "string" ? v : "");
