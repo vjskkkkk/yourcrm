@@ -203,6 +203,7 @@
 
   .btn{display:inline-flex;align-items:center;gap:var(--sp-3);border-radius:var(--r-md);padding:var(--sp-4) var(--sp-6);font-size:var(--fs-sm);font-weight:550;transition:var(--dur-fast);white-space:nowrap}
   .btn svg{width:var(--icon-sm);height:var(--icon-sm)}
+  a.btn{text-decoration:none}
   .btn-primary{background:var(--btn-primary-bg);color:var(--btn-primary-fg)} .btn-primary:hover{background:var(--btn-primary-hover)}
   .btn-ghost{color:var(--muted);border:1px solid var(--border)} .btn-ghost:hover{color:var(--ink);border-color:var(--border-strong);background:var(--surface)}
 
@@ -768,6 +769,9 @@
     <button class="mini" id="changeBtn" title="Use a different file">Change</button>
   </div>
 
+  <a class="btn btn-ghost" id="boqLink" href="https://koochie-boq.vikramjit.workers.dev" target="_blank" rel="noopener" title="Open the BOQ Maker (quotes, costing, client PDFs)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>BOQ Maker
+  </a>
   <button class="btn btn-ghost iconbtn" id="themeBtn" title="Toggle dark mode" aria-label="Toggle dark mode"></button>
   <button class="btn btn-ghost" id="importBtn" title="Import from a JSON or CSV backup">Import</button>
   <button class="btn btn-ghost" id="exportBtn" title="Download a backup">
