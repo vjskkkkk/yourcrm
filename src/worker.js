@@ -110,7 +110,10 @@ async function handleApi(request, env, path) {
  *
  * Neither app writes into the other. In particular the BOQ Maker never edits a
  * lead: the board is one blob saved whole by each browser (putBlob), so a
- * server-side edit would be overwritten by the next save.
+ * server-side edit would be overwritten by the next save. Instead each status
+ * entry may carry `sync` (the lead's newest issued quote: title, contact,
+ * phone, email, contract value excl. freight and GST), which the board in the
+ * browser copies onto the lead and saves (applyQuoteSync in index.html).
  * -------------------------------------------------------------------------- */
 const INTEGRATION_HEADER = "X-Integration-Secret";
 

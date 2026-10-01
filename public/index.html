@@ -425,6 +425,8 @@
   .modal-foot{display:flex;align-items:center;gap:var(--sp-5);padding:var(--sp-6) var(--sp-7) var(--sp-6);border-top:1px solid var(--border)}
   .del{color:var(--lost);font-size:var(--fs-sm);font-weight:500;padding:var(--sp-4) var(--sp-5);border-radius:var(--r-sm);margin-right:auto} .del:hover{background:var(--del-hover-bg)}
   .arch{color:var(--muted);font-size:var(--fs-sm);font-weight:500;padding:var(--sp-4) var(--sp-5);border-radius:var(--r-sm)} .arch:hover{background:var(--sb-active-bg);color:var(--ink)}
+  .sync-note{font-size:var(--fs-xs);color:var(--muted);line-height:1.45}
+  .field input[readonly]{background:var(--canvas);color:var(--muted);cursor:not-allowed}
   .err{grid-column:1/-1;color:var(--lost);font-size:var(--fs-xs);margin-top:-4px;display:none}
 
   /* ---------- tasks view (shared to-do list) ---------- */
@@ -864,7 +866,7 @@
       <button class="x" id="closeModal" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="modal-body">
-      <div class="field full"><label for="f_company">Company / Client *</label><input id="f_company" type="text" placeholder="e.g. DLF — 5 Lake Park" autocomplete="organization"/></div>
+      <div class="field full"><label for="f_company">Company / Client *</label><input id="f_company" type="text" placeholder="e.g. DLF — 5 Lake Park" autocomplete="organization"/><div class="sync-note" id="syncNote" hidden></div></div>
       <div class="field"><label for="f_product">Product line</label><select id="f_product"><option>Sports Infra</option><option>Terralux</option></select></div>
       <div class="field"><label for="f_value">Est. value (₹)</label><input id="f_value" type="number" inputmode="numeric" min="0" step="10000" placeholder="e.g. 4500000"/></div>
       <div class="field"><label for="f_contact">Contact person</label><input id="f_contact" type="text" placeholder="Name" autocomplete="name"/></div>
@@ -1254,7 +1256,37 @@ async function loadQuoteStatus(){
     const d=await r.json();
     const next=d.unavailable?quoteStatus:(d.leads||{});const ok=!d.unavailable;
     if(ok!==quoteStatusOk||JSON.stringify(next)!==JSON.stringify(quoteStatus)){quoteStatus=next;quoteStatusOk=ok;if(connected)renderBoard();}
+    if(ok)applyQuoteSync();
   }catch(e){if(quoteStatusOk){quoteStatusOk=false;if(connected)renderBoard();}}
+}
+/* Lead sync (decided 2026-10-01): once a lead's quote is issued, the BOQ Maker's status feed carries `sync` from its
+   newest issued revision, and the quote wins over what was typed here. Card title = "Company — Project", contact,
+   phone, email, and value = the contract value (basic product value, excluding freight and GST, whole rupees).
+   The BOQ Maker never writes to this board; this browser copies the values and saves. Every open browser applies the
+   same values, so applying twice is harmless, and a stale save that reverts them is corrected on the next poll.
+   Blank fields and a zero value are skipped so the sync never wipes what was typed. Drafts never move a lead. */
+const SYNC_FIELDS=["company","contact","phone","email","value"];
+function quoteSyncFor(l){
+  const q=quoteStatus[l.id],s=q&&q.sync;
+  if(!s)return null;
+  const out={},str=v=>typeof v==="string"?v.trim():"";
+  if(str(s.title))out.company=str(s.title);
+  if(str(s.contact))out.contact=str(s.contact);
+  if(str(s.phone))out.phone=str(s.phone);
+  if(str(s.email))out.email=str(s.email);
+  if(Number(s.contractValue)>0)out.value=Math.round(Number(s.contractValue));
+  return out;
+}
+function applyQuoteSync(){
+  if(MODE!=="server"||!connected||!quoteStatusOk)return;
+  let changed=false;
+  for(const l of state.leads){
+    if(!l||l.id===editingId)continue;                     // the lead open in the form waits for the next poll
+    const next=quoteSyncFor(l);
+    if(!next)continue;
+    if(SYNC_FIELDS.some(k=>k in next&&l[k]!==next[k])){Object.assign(l,next);touch(l);changed=true;}
+  }
+  if(changed){save();renderBoard();}
 }
 /* "green" | "red" | "grey" | "" (no light).
    Only a lead whose quote lives in the BOQ Maker gets a light: leads quoted before this link existed (and leads
@@ -1565,7 +1597,17 @@ function openModal(id){
     $("#f_company").value=l.company||"";$("#f_product").value=l.product||"Sports Infra";$("#f_value").value=l.value||"";$("#f_contact").value=l.contact||"";$("#f_source").value=l.source||"Email";$("#f_phone").value=l.phone||"";$("#f_email").value=l.email||"";$("#f_responsible").value=l.responsible||"";$("#f_priority").checked=!!l.priority;$("#f_stage").value=l.stage||1;$("#f_drive").value=l.drive||"";$("#f_notes").value=l.notes||"";
   }else{$("#modalTitle").textContent="Add lead";$("#deleteBtn").style.display="none";$("#archiveBtn").style.display="none";
     ["f_company","f_value","f_contact","f_phone","f_email","f_responsible","f_drive","f_notes"].forEach(i=>$("#"+i).value="");$("#f_priority").checked=false;$("#f_product").value=state.product!=="all"?state.product:"Sports Infra";$("#f_source").value="Email";$("#f_stage").value=1;}
+  lockSyncedFields(id?state.leads.find(x=>x.id===id):null);
   $("#overlay").classList.add("show");setTimeout(()=>$("#f_company").focus(),30);
+}
+/* A lead synced from an issued quote: its synced fields are read-only here, or the next poll would undo the edit. */
+function lockSyncedFields(l){
+  const next=l?quoteSyncFor(l):null,q=l?quoteStatus[l.id]:null;
+  const ids={company:"f_company",contact:"f_contact",phone:"f_phone",email:"f_email",value:"f_value"};
+  for(const k of SYNC_FIELDS){const el=$("#"+ids[k]);const on=!!(next&&k in next);el.readOnly=on;el.title=on?"From the issued quote. Change it in the BOQ Maker.":"";if(on)el.value=next[k];}
+  const note=$("#syncNote");
+  if(next&&Object.keys(next).length){const s=q.sync;note.textContent="Synced from issued quote "+s.quoteNo+(s.revision?" R"+s.revision:"")+". Change company, contact, phone, email and value in the BOQ Maker.";note.hidden=false;}
+  else{note.textContent="";note.hidden=true;}
 }
 function closeModal(){$("#overlay").classList.remove("show");editingId=null;if(modalReturnFocus&&modalReturnFocus.focus){modalReturnFocus.focus();}modalReturnFocus=null;}
 function saveLead(){
