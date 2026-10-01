@@ -1336,7 +1336,7 @@ async function pollRefresh(){
   loadQuoteStatus();
   if(MODE!=="server"||!connected)return;
   if($("#overlay").classList.contains("show"))return;   // don't yank data mid-edit
-  if(saveTimer)return;                                    // a local save is queued
+  if(saveTimer)return;                                    // a local save is queued, in flight, or failed (kept until one succeeds)
   try{
     const r=await fetch("/api/leads",{cache:"no-store"});
     if(r.status===401){stopPolling();showAuth("login","Your session expired. Sign in again.");return;}
@@ -1354,7 +1354,7 @@ function save(){
   cache();
   if(MODE==="server"){
     setSave("saving");clearTimeout(saveTimer);
-    saveTimer=setTimeout(async()=>{try{await serverSave();setSave("saved");}catch(e){setSave("error");if(e.code!==401)showSaveToast("Couldn't sync to the cloud. Your changes are safe on this device. Check your connection and retry.");console.error(e);}},250);
+    saveTimer=setTimeout(async()=>{const me=saveTimer;try{await serverSave();setSave("saved");if(saveTimer===me)saveTimer=null;}catch(e){setSave("error");if(e.code!==401)showSaveToast("Couldn't sync to the cloud. Your changes are safe on this device. Check your connection and retry.");console.error(e);}},250);
   }else if(MODE==="fsa"&&fileHandle){
     setSave("saving");clearTimeout(saveTimer);
     saveTimer=setTimeout(async()=>{try{await writeFile();setSave("saved");}catch(e){setSave("error");showSaveToast("Couldn't write to your pipeline file. Your changes are safe in this browser. Retry to try again.");console.error(e);}},250);
