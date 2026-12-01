@@ -156,6 +156,23 @@ const scheduleComplete = (l) => {
  * @param {Array}  input.members  /api/members
  * @param {Date}   input.now      the moment the report is for
  */
+/**
+ * The board's "Pipeline value" (renderInfoPanel in public/index.html: open, unarchived leads, product filter "all"),
+ * and which leads count towards it. The BOQ Maker reads this over /api/integration/pipeline to set its quotes total
+ * against the board's, so the two must stay the same rule.
+ */
+export function pipelineSummary(leads = []) {
+  const all = leads.filter(Boolean);
+  const open = all.filter((l) => !isArchived(l) && isOpen(l));
+  const openIds = new Set(open.map((l) => l.id).filter(Boolean));
+  return {
+    value: open.reduce((s, l) => s + num(l.value), 0),
+    openDeals: open.length,
+    open: [...openIds],
+    closed: all.filter((l) => l.id && !openIds.has(l.id)).map((l) => l.id),
+  };
+}
+
 export function buildReport({ leads = [], todos = [], projects = [], members = [], now = new Date() } = {}) {
   const today = istDayKey(now);
   const live = leads.filter((l) => !isArchived(l));

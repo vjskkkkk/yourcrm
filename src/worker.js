@@ -25,6 +25,7 @@ import {
   getReportSettings, putReportSettings, getSetting, putSetting,
   getApiToken, rotateApiToken, base64ToBytes, RETENTION_DAYS,
 } from "./reports.js";
+import { pipelineSummary } from "./report.js";
 
 const COOKIE = "ycrm_sess";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days, in seconds
@@ -134,6 +135,9 @@ async function handleIntegration(request, env, path) {
     const open = leads.filter((l) => l && l.id && !l.archived);
     return json({ leads: open.map((l) => ({ id: l.id, company: s(l.company), contact: s(l.contact), product: s(l.product), stage: Number(l.stage) || 1, outcome: s(l.outcome) })) });
   }
+
+  // The board's pipeline value and which leads are open, for the BOQ Maker's quotes-in-the-market total.
+  if (path === "/api/integration/pipeline") return json(pipelineSummary(leads));
 
   const m = path.match(/^\/api\/integration\/leads\/([^/]+)$/);
   if (!m) return json({ error: "not found" }, 404);
